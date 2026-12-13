@@ -17,18 +17,40 @@ import { activeGreenPoint, activeRedPoint } from './timing';
  *    that are never reset, so encoding one map can leak slider speed, kiai or volume into
  *    the next map it encodes.
  * 2. An empty `Bookmarks:` line is dropped (osu-parsers reads it back as a bookmark at 0).
- *
- * Known remaining difference (see parse.spec.ts): some hit object sample settings are not
- * kept exactly (custom sample index, slider edge addition sets, slider default sample set).
+ * 3. When `hitObjectLines` is given, it becomes the [HitObjects] section as-is. osu-parsers
+ *    loses some hit object sample settings (custom sample index, slider edge addition sets,
+ *    slider default sample set), so callers that have the original lines (see
+ *    `parseBeatmapSource`) pass them here to keep hitsounds exactly as the mapper set them.
+ * 4. [Difficulty] values are written cleanly: osu-parsers stores them as 32-bit floats, so
+ *    CS 3.3 would otherwise be written as `CircleSize:3.299999952316284`.
  */
-export function serializeBeatmap(beatmap: IBeatmap): string {
-  const lines = new BeatmapEncoder().encodeToString(beatmap).split(/\r?\n/);
-  const withTiming = replaceSection(
-    lines,
-    'TimingPoints',
-    encodeTimingPoints(beatmap.controlPoints),
-  );
-  return withTiming.filter((line) => line.trim() !== 'Bookmarks:').join('\n');
+export function serializeBeatmap(
+  beatmap: IBeatmap,
+  hitObjectLines: readonly string[] | null = null,
+): string {
+  let lines = new BeatmapEncoder().encodeToString(beatmap).split(/\r?\n/);
+  lines = replaceSection(lines, 'TimingPoints', encodeTimingPoints(beatmap.controlPoints));
+  if (hitObjectLines) {
+    lines = replaceSection(lines, 'HitObjects', [...hitObjectLines]);
+  }
+  return lines
+    .filter((line) => line.trim() !== 'Bookmarks:')
+    .map(cleanDifficultyLine)
+    .join('\n');
+}
+
+const DIFFICULTY_LINE =
+  /^(HPDrainRate|CircleSize|OverallDifficulty|ApproachRate|SliderMultiplier|SliderTickRate):(.+)$/;
+
+function cleanDifficultyLine(line: string): string {
+  const match = DIFFICULTY_LINE.exec(line);
+  const value = match ? Number(match[2]) : Number.NaN;
+  return match && Number.isFinite(value) ? `${match[1]}:${cleanFloat(value)}` : line;
+}
+
+/** The shortest decimal that is the same 32-bit float (3.299999952316284 -> 3.3). */
+export function cleanFloat(value: number): number {
+  return Number(Math.fround(value).toPrecision(7));
 }
 
 /**

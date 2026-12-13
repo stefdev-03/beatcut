@@ -10,6 +10,15 @@ export function formatTime(ms: number): string {
   return `${pad(minutes, 2)}:${pad(seconds, 2)}.${pad(millis, 3)}`;
 }
 
+/**
+ * Formats milliseconds as "mm:ss" (seconds rounded down), e.g. for practice difficulty names.
+ * Pass "-" as the separator for file names, where ":" is not allowed.
+ */
+export function formatClock(ms: number, separator = ':'): string {
+  const [minutesAndSeconds] = formatTime(Math.floor(Math.max(0, ms) / 1000) * 1000).split('.');
+  return minutesAndSeconds.replace(':', separator);
+}
+
 const TIME_PATTERN = /^(\d+):([0-5]?\d)(?:\.(\d{1,3}))?$/;
 
 /**

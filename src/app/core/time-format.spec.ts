@@ -1,4 +1,4 @@
-import { formatTime, parseTime } from './time-format';
+import { formatClock, formatTime, parseTime } from './time-format';
 
 describe('formatTime', () => {
   it('formats milliseconds as mm:ss.mmm', () => {
@@ -16,6 +16,18 @@ describe('formatTime', () => {
     expect(formatTime(1234.6)).toBe('00:01.235');
     expect(formatTime(-50)).toBe('00:00.000');
     expect(formatTime(Number.NaN)).toBe('00:00.000');
+  });
+});
+
+describe('formatClock', () => {
+  it('formats mm:ss with seconds rounded down', () => {
+    expect(formatClock(0)).toBe('00:00');
+    expect(formatClock(61_999)).toBe('01:01');
+    expect(formatClock(754_321)).toBe('12:34');
+  });
+
+  it('accepts a separator for file names', () => {
+    expect(formatClock(61_000, '-')).toBe('01-01');
   });
 });
 

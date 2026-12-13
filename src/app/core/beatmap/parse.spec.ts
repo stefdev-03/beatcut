@@ -116,9 +116,10 @@ describe('osu-parsers round trip (decode -> encode -> decode)', () => {
     });
   }
 
-  it('loses some hit object sample settings (known library behaviour)', () => {
+  it('loses some hit object sample settings without the original lines (library behaviour)', () => {
     // A circle with sample set 3, addition set 2 and custom sample index 1:
-    // the custom index is written back as 0, so custom hitsound files would not play.
+    // the custom index is written back as 0. This is why serializeBeatmap takes the original
+    // lines (see hit-object-lines.spec.ts for the lossless path).
     const text = CONSTANT_TEMPO_OSU.replace(
       '256,192,1000,5,0,0:0:0:0:',
       '256,192,1000,5,2,3:2:1:40:',
