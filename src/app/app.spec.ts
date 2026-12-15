@@ -3,12 +3,16 @@ import { provideRouter, Router, withComponentInputBinding } from '@angular/route
 import { RouterTestingHarness } from '@angular/router/testing';
 import { App } from './app';
 import { routes } from './app.routes';
+import { LIBRARY_STORAGE, MemoryLibraryStore } from './data/library.store';
 
 describe('App', () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [App],
-      providers: [provideRouter(routes, withComponentInputBinding())],
+      providers: [
+        provideRouter(routes, withComponentInputBinding()),
+        { provide: LIBRARY_STORAGE, useValue: new MemoryLibraryStore() },
+      ],
     }).compileComponents();
   });
 
@@ -29,9 +33,11 @@ describe('App', () => {
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Library');
   });
 
-  it('should pass the difficulty id to the editor page', async () => {
+  it('should show "not found" for an unknown difficulty id', async () => {
     const harness = await RouterTestingHarness.create('/map/abc-123');
-    expect(harness.routeNativeElement?.textContent).toContain('abc-123');
+    await harness.fixture.whenStable();
+    harness.detectChanges();
+    expect(harness.routeNativeElement?.textContent).toContain('Difficulty not found');
   });
 
   it('should redirect unknown paths to /', async () => {

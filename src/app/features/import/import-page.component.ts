@@ -1,159 +1,99 @@
-import { ChangeDetectionStrategy, Component, OnDestroy, signal } from '@angular/core';
-import { decodeAudio } from '../../core/audio/decode-audio';
-import { pcmDurationMs } from '../../core/audio/slice-pcm';
-import { parseBeatmapSourceBytes } from '../../core/beatmap/parse';
-import { cutBeatmap } from '../../core/cut/cut-beatmap';
-import { OszContents, readOsz } from '../../core/osz/read-osz';
-import { formatTime, parseTime } from '../../core/time-format';
-import { exportPracticeMap, ExportProgressStage } from '../../workers/export.client';
+import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { RouterLink } from '@angular/router';
+import { LibraryMap } from '../../data/library-entry';
+import { ImportResult, LibraryService } from '../../data/library.service';
+import { StatusMessageComponent } from '../../shared/status-message.component';
+import { MapLibraryComponent } from '../library/map-library.component';
+import { FileDropZoneComponent } from './file-drop-zone.component';
 
-/**
- * Import page.
- *
- * TEMPORARY (Step 4): a hard-coded test flow that cuts one section of a picked .osz and offers the
- * practice .osz for download, to check the export worker and the in-game sync. It is replaced by
- * the real drop zone (Step 5) and editor (Step 6).
- */
 @Component({
   selector: 'app-import-page',
+  imports: [RouterLink, FileDropZoneComponent, MapLibraryComponent, StatusMessageComponent],
   template: `
     <h1>Import a beatmap</h1>
-    <p>Drop an <code>.osz</code> file here to start making a practice map.</p>
+    <p class="intro">
+      Turn the hardest part of a map into its own short practice map. Start by adding an osu! beatmap set.
+    </p>
 
-    <section aria-labelledby="test-export-heading">
-      <h2 id="test-export-heading">Test export (temporary)</h2>
-      <p>
-        <label>
-          Beatmap set (.osz)
-          <input type="file" accept=".osz" (change)="onFile($event)" />
-        </label>
-      </p>
+    <app-file-drop-zone [disabled]="busy()" (filesSelected)="import($event)" />
 
-      @if (contents(); as set) {
-        <p>
-          <label>
-            Difficulty
-            <select #diff (change)="difficultyIndex.set(diff.selectedIndex)">
-              @for (d of set.difficulties; track d.fileName) {
-                <option>{{ d.version }} ({{ d.objectCount }} objects)</option>
-              }
-            </select>
-          </label>
-        </p>
-        <p>
-          <label>Start <input #start [value]="startText()" (input)="startText.set(start.value)" /></label>
-          <label>End <input #end [value]="endText()" (input)="endText.set(end.value)" /></label>
-          <label>
-            Audio offset (ms)
-            <input #offset type="number" [value]="offsetMs()" (input)="offsetMs.set(+offset.value)" />
-          </label>
-        </p>
-        <button type="button" (click)="export()" [disabled]="busy()">Export practice .osz</button>
+    <div class="results" aria-live="polite">
+      @if (busy()) {
+        <app-status-message kind="loading" [title]="progress()" />
       }
-
-      <p aria-live="polite">{{ status() }}</p>
-      @if (download(); as file) {
-        <p><a [href]="file.url" [download]="file.name">Download {{ file.name }}</a></p>
+      @for (result of errors(); track $index) {
+        <app-status-message kind="error" [title]="'Couldn\\'t import ' + result.fileName">
+          <p>{{ result.message }}</p>
+        </app-status-message>
       }
-    </section>
+      @if (summary(); as text) {
+        <app-status-message kind="success" [title]="text">
+          <p>Pick a difficulty to open it in the editor, or find it later in the <a routerLink="/library">library</a>.</p>
+        </app-status-message>
+      }
+    </div>
+
+    @if (importedMaps().length > 0) {
+      <app-map-library [maps]="importedMaps()" [allowDelete]="false" />
+    }
+  `,
+  styles: `
+    .intro { color: var(--text-muted); margin-top: 0; }
+    .results { display: flex; flex-direction: column; gap: 0.75rem; margin: 1rem 0; }
+    .results:empty { margin: 0; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class ImportPageComponent implements OnDestroy {
-  protected readonly contents = signal<OszContents | null>(null);
-  protected readonly difficultyIndex = signal(0);
-  protected readonly startText = signal('00:00.000');
-  protected readonly endText = signal('00:20.000');
-  protected readonly offsetMs = signal(0);
+export class ImportPageComponent {
+  private readonly library = inject(LibraryService);
+
   protected readonly busy = signal(false);
-  protected readonly status = signal('');
-  protected readonly download = signal<{ url: string; name: string } | null>(null);
+  protected readonly progress = signal('');
+  protected readonly results = signal<ImportResult[]>([]);
 
-  protected async onFile(event: Event): Promise<void> {
-    const file = (event.target as HTMLInputElement).files?.[0];
-    this.clearDownload();
-    this.contents.set(null);
-    if (!file) {
-      return;
+  protected readonly errors = computed(() =>
+    this.results().filter((r): r is Extract<ImportResult, { status: 'error' }> => r.status === 'error'),
+  );
+  /** Sets that were imported, or were already in the library, in this batch. */
+  protected readonly importedMaps = computed(() => {
+    const maps: LibraryMap[] = [];
+    for (const result of this.results()) {
+      // Show the live library entry so a set deleted elsewhere disappears here too.
+      const live = result.status !== 'error' ? this.library.maps().find((m) => m.id === result.map.id) : undefined;
+      if (live && !maps.includes(live)) {
+        maps.push(live);
+      }
     }
-    try {
-      const set = readOsz(new Uint8Array(await file.arrayBuffer()));
-      this.contents.set(set);
-      this.difficultyIndex.set(0);
-      const length = set.difficulties[0].lengthMs;
-      this.startText.set(formatTime(length * 0.4));
-      this.endText.set(formatTime(length * 0.4 + 20_000));
-      this.status.set(`Read ${set.difficulties.length} osu!standard difficulties.`);
-    } catch (error) {
-      this.status.set(`Error: ${message(error)}`);
+    return maps;
+  });
+  protected readonly summary = computed(() => {
+    const imported = this.results().filter((r) => r.status === 'imported').length;
+    const duplicates = this.results().filter((r) => r.status === 'duplicate').length;
+    const parts: string[] = [];
+    if (imported > 0) {
+      parts.push(`Imported ${imported} ${imported === 1 ? 'set' : 'sets'}`);
     }
-  }
+    if (duplicates > 0) {
+      parts.push(`${duplicates} already in your library`);
+    }
+    return parts.join(' · ');
+  });
 
-  protected async export(): Promise<void> {
-    const set = this.contents();
-    const difficulty = set?.difficulties[this.difficultyIndex()];
-    const startMs = parseTime(this.startText());
-    const endMs = parseTime(this.endText());
-    if (!set || !difficulty || startMs === null || endMs === null) {
-      this.status.set('Error: enter start and end as mm:ss.mmm.');
-      return;
-    }
-    if (!difficulty.audioFile) {
-      this.status.set('Error: the song file is missing from this set.');
-      return;
-    }
+  protected async import(files: File[]): Promise<void> {
     this.busy.set(true);
-    this.clearDownload();
+    this.results.set([]);
+    const results: ImportResult[] = [];
     try {
-      this.status.set('Decoding audio…');
-      const song = await decodeAudio(set.files[difficulty.audioFile]);
-      const cut = cutBeatmap(
-        parseBeatmapSourceBytes(set.files[difficulty.fileName]),
-        { startMs, endMs },
-        { songLengthMs: pcmDurationMs(song) },
-      );
-      const result = await exportPracticeMap(
-        {
-          files: set.files,
-          cut,
-          backgroundFile: difficulty.backgroundFile,
-          songFiles: set.difficulties.flatMap((d) => (d.audioFile ? [d.audioFile] : [])),
-          song,
-          offsetMs: this.offsetMs(),
-        },
-        (stage) => this.status.set(STAGE_TEXT[stage]),
-      );
-      this.download.set({ url: URL.createObjectURL(result.blob), name: result.fileName });
-      this.status.set(
-        `Done: ${cut.objectCount} objects, ${formatTime(cut.section.startMs)}–${formatTime(cut.section.endMs)}` +
-          `${cut.expanded ? ' (expanded)' : ''}, audio from ${formatTime(cut.audioStartMs)}.`,
-      );
-    } catch (error) {
-      this.status.set(`Error: ${message(error)}`);
+      await this.library.load();
+      for (const [index, file] of files.entries()) {
+        this.progress.set(
+          files.length === 1 ? `Reading ${file.name}…` : `Reading ${file.name} (${index + 1} of ${files.length})…`,
+        );
+        results.push(await this.library.importFile(file));
+        this.results.set([...results]);
+      }
     } finally {
       this.busy.set(false);
     }
   }
-
-  ngOnDestroy(): void {
-    this.clearDownload();
-  }
-
-  private clearDownload(): void {
-    const current = this.download();
-    if (current) {
-      URL.revokeObjectURL(current.url);
-      this.download.set(null);
-    }
-  }
-}
-
-const STAGE_TEXT: Record<ExportProgressStage, string> = {
-  'slicing-audio': 'Cutting audio…',
-  'encoding-audio': 'Encoding WAV…',
-  packaging: 'Packaging .osz…',
-};
-
-function message(error: unknown): string {
-  return error instanceof Error ? error.message : String(error);
 }
