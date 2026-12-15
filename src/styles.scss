@@ -1,28 +1,28 @@
 /* Global styles: theme tokens, base elements, buttons, focus. */
 :root {
   color-scheme: dark;
-  --bg: #14121a;
-  --surface: #1d1a25;
+  --bg: #121212;
+  --surface: #1c1c1c;
   --surface-2: #26222f;
-  --border: #3a3446;
-  --border-strong: #5a5168;
+  --border: #2e2e2e;
+  --border-strong: #2e2e2e;
   --text: #f1eef6;
   --text-muted: #b5adc2;
-  --accent: #ff7ab8;
-  --accent-strong: #ff5aa5;
+  --accent: #ff3493;
+  --accent-strong: #ff0073;
   --accent-bg: rgb(255 122 184 / 0.1);
   --on-accent: #1a0710;
   --danger: #ff6b6b;
   --danger-bg: rgb(255 107 107 / 0.1);
-  --success: #5fd38d;
-  --success-bg: rgb(95 211 141 / 0.1);
-  --warning: #ffc861;
-  --gold: #ffcc33;
-  --focus: #8ec5ff;
+  --success: #00ff66;
+  --success-bg: rgba(76, 163, 111, 0.1);
+  --warning: #ffb62e;
+  --gold: #ffbf00;
+  --focus: #4ba2ff;
   /* Boxes, cards and panels: slightly rounded, nearly square. */
   --radius: 5px;
   /* Clickable buttons keep their rounder corners. */
-  --radius-button: 0.5rem;
+  --radius-button: 10px;
   --max-width: 60rem;
 
   font-family: 'Raleway Variable', 'Raleway', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;

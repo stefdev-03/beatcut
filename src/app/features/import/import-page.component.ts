@@ -1,46 +1,42 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
-import { RouterLink } from '@angular/router';
 import { LibraryMap } from '../../data/library-entry';
 import { ImportResult, LibraryService } from '../../data/library.service';
-import { StatusMessageComponent } from '../../shared/status-message.component';
 import { MapLibraryComponent } from '../library/map-library.component';
-import { FileDropZoneComponent } from './file-drop-zone.component';
+import { DropZoneStatus, FileDropZoneComponent } from './file-drop-zone.component';
 
 @Component({
   selector: 'app-import-page',
-  imports: [RouterLink, FileDropZoneComponent, MapLibraryComponent, StatusMessageComponent],
+  imports: [FileDropZoneComponent, MapLibraryComponent],
   template: `
-    <h1>Import a beatmap</h1>
+    <!-- Not shown, but keeps a page heading for screen readers. -->
+    <h1 class="sr-only">Import a beatmap</h1>
+
+    <app-file-drop-zone
+      [disabled]="busy()"
+      [status]="status()"
+      [message]="message()"
+      (filesSelected)="import($event)"
+    />
     <p class="intro">
       Turn the hardest part of a map into its own short practice map. Start by adding an osu! beatmap set.
     </p>
 
-    <app-file-drop-zone [disabled]="busy()" (filesSelected)="import($event)" />
-
-    <div class="results" aria-live="polite">
-      @if (busy()) {
-        <app-status-message kind="loading" [title]="progress()" />
-      }
-      @for (result of errors(); track $index) {
-        <app-status-message kind="error" [title]="'Couldn\\'t import ' + result.fileName">
-          <p>{{ result.message }}</p>
-        </app-status-message>
-      }
-      @if (summary(); as text) {
-        <app-status-message kind="success" [title]="text">
-          <p>Pick a difficulty to open it in the editor, or find it later in the <a routerLink="/library">library</a>.</p>
-        </app-status-message>
-      }
-    </div>
-
     @if (importedMaps().length > 0) {
-      <app-map-library [maps]="importedMaps()" [allowDelete]="false" />
+      <app-map-library class="imported" [maps]="importedMaps()" [allowDelete]="false" />
     }
   `,
   styles: `
-    .intro { color: var(--text-muted); margin-top: 0; }
-    .results { display: flex; flex-direction: column; gap: 0.75rem; margin: 1rem 0; }
-    .results:empty { margin: 0; }
+    .intro { margin: 0.75rem 0 0; color: var(--text-muted); text-align: center; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+    .imported { display: block; margin-top: 1rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -77,6 +73,20 @@ export class ImportPageComponent {
       parts.push(`${duplicates} already in your library`);
     }
     return parts.join(' · ');
+  });
+  protected readonly status = computed<DropZoneStatus>(() => {
+    if (this.busy()) return 'busy';
+    if (this.results().length === 0) return 'idle';
+    return this.errors().length > 0 ? 'error' : 'success';
+  });
+  /** One short line under the waveform: progress, what was imported, or what went wrong. */
+  protected readonly message = computed(() => {
+    if (this.busy()) return this.progress();
+    const errors = this.errors();
+    if (errors.length === 0) return this.summary() || null;
+    if (this.results().length === 1) return errors[0].message;
+    const failed = errors.length === 1 ? `${errors[0].fileName}: ${errors[0].message}` : `${errors.length} files couldn't be imported`;
+    return [this.summary(), failed].filter(Boolean).join(' · ');
   });
 
   protected async import(files: File[]): Promise<void> {

@@ -58,7 +58,7 @@ export class LibraryService {
       const bytes = new Uint8Array(await file.arrayBuffer());
       // Validate by contents: mobile pickers may not filter by extension, and names can lie.
       if (!looksLikeZip(bytes)) {
-        return { status: 'error', fileName, message: 'This is not an .osz file (it is not a ZIP archive).' };
+        return { status: 'error', fileName, message: 'Not an .osz file.' };
       }
       const sha256 = await sha256Hex(bytes);
       const existing = await this.storage.findBySha256(sha256);
@@ -120,11 +120,11 @@ function importErrorMessage(error: unknown): string {
   if (error instanceof OszReadError) {
     switch (error.code) {
       case 'not-a-zip':
-        return 'This file is damaged or is not an .osz archive.';
+        return 'Damaged or not an .osz file.';
       case 'no-osu-files':
-        return 'This archive has no beatmap (.osu) files.';
+        return 'No beatmaps in this file.';
       case 'no-standard-difficulties':
-        return 'This set has no osu!standard difficulties. Taiko, catch and mania maps are not supported.';
+        return 'No osu!standard difficulties (taiko, catch and mania aren\'t supported).';
     }
   }
   return errorMessage(error);

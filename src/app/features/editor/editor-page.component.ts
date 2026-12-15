@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject, input, untracked } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { StatusMessageComponent } from '../../shared/status-message.component';
 import { DifficultySettingsComponent } from './difficulty-settings.component';
@@ -38,8 +38,6 @@ import { SectionTimelineComponent } from './section-timeline.component';
       @case ('ready') {
         @if (store.session(); as s) {
           <header class="head">
-            <p class="song">{{ s.map.title }}</p>
-            <p class="artist">{{ s.map.artist }}</p>
             <h1>{{ s.difficulty.version }}</h1>
             <p class="muted">Mapped by {{ s.map.creator }}</p>
           </header>
@@ -57,6 +55,7 @@ import { SectionTimelineComponent } from './section-timeline.component';
               [audioStartMs]="audioStartMs()"
               [minSectionMs]="minSectionMs"
               [disabled]="store.exporting()"
+              (dragging)="dragging.set($event)"
             />
             <app-section-inputs
               class="inputs"
@@ -66,6 +65,7 @@ import { SectionTimelineComponent } from './section-timeline.component';
               [minSectionMs]="minSectionMs"
               [maxLeadInMs]="maxLeadInMs"
               [expandedSection]="expandedSection()"
+              [dragging]="dragging()"
             />
           </section>
 
@@ -94,9 +94,7 @@ import { SectionTimelineComponent } from './section-timeline.component';
   styles: `
     :host { display: flex; flex-direction: column; gap: 1rem; }
     .head { margin-bottom: 0.25rem; }
-    .song { margin: 0; font-size: 1.125rem; font-weight: 700; overflow-wrap: anywhere; }
-    .artist { margin: 0.125rem 0 0; font-size: 0.9375rem; font-weight: 700; overflow-wrap: anywhere; }
-    h1 { margin: 0.75rem 0 0.25rem; font-size: 1.375rem; overflow-wrap: anywhere; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.375rem; overflow-wrap: anywhere; }
     .muted { margin: 0; color: var(--text-muted); }
     .panel {
       padding: 1rem;
@@ -118,6 +116,8 @@ export class EditorPageComponent {
   protected readonly minSectionMs = MIN_SECTION_MS;
   protected readonly maxLeadInMs = MAX_LEAD_IN_MS;
   protected readonly maxOffsetMs = MAX_OFFSET_MS;
+  /** True while a timeline handle or the section is being dragged. */
+  protected readonly dragging = signal(false);
 
   protected readonly plan = computed(() => {
     const state = this.store.plan();

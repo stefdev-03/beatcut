@@ -1,26 +1,58 @@
-import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
 import { DatePipe } from '@angular/common';
-import { LibraryMap } from '../../data/library-entry';
-import { DifficultyCardComponent } from './difficulty-card.component';
+import { Router } from '@angular/router';
+import { LibraryDifficulty, LibraryMap } from '../../data/library-entry';
+import { TrianglesComponent } from '../../shared/triangles.component';
+import { DifficultyRingComponent } from './difficulty-ring.component';
 
-/** Imported sets with their osu!standard difficulties. Deleting asks for confirmation inline. */
+/**
+ * Imported sets, each as a ring of its osu!standard difficulties plus a Continue button that opens
+ * the chosen one in the editor. Deleting asks for confirmation inline.
+ */
 @Component({
   selector: 'app-map-library',
-  imports: [DatePipe, DifficultyCardComponent],
+  imports: [DatePipe, DifficultyRingComponent, TrianglesComponent],
   template: `
     <ul class="sets">
       @for (map of maps(); track map.id) {
-        <li class="set" [attr.aria-labelledby]="'set-' + map.id + ' artist-' + map.id">
-          <div class="head">
-            <div class="names">
-              <h2 class="title" [id]="'set-' + map.id">{{ map.title }}</h2>
-              <p class="artist" [id]="'artist-' + map.id">{{ map.artist }}</p>
-              <p class="meta">
-                <span>Mapped by <strong>{{ map.creator }}</strong></span>
-                <span>Imported <strong>{{ map.importedAt | date: 'mediumDate' }}</strong></span>
-                <span><strong>{{ megabytes(map.sizeBytes) }} MB</strong></span>
+        <li class="set">
+          <app-difficulty-ring
+            [map]="map"
+            [selectedId]="selectedFor(map)"
+            (selectedIdChange)="select(map.id, $event)"
+          />
+
+          <div class="side">
+            <dl class="meta">
+              <div><dt>Mapped by</dt><dd>{{ map.creator }}</dd></div>
+              <div><dt>Objects</dt><dd>{{ selectedDifficulty(map)?.objectCount ?? '–' }}</dd></div>
+              <div><dt>Imported</dt><dd>{{ map.importedAt | date: 'mediumDate' }}</dd></div>
+              <div><dt>Size</dt><dd>{{ megabytes(map.sizeBytes) }} MB</dd></div>
+            </dl>
+
+            @if (map.skipped.length > 0) {
+              <p class="note">
+                {{ map.skipped.length }} other {{ map.skipped.length === 1 ? 'difficulty' : 'difficulties' }}
+                skipped (not osu!standard, or unreadable).
               </p>
-            </div>
+            }
+            @if (selectedDifficulty(map); as d) {
+              @if (!d.audioFile) {
+                <p class="warning">Song file missing: this difficulty can't be exported.</p>
+              }
+            }
+
+            <button
+              type="button"
+              class="continue"
+              [disabled]="!selectedFor(map)"
+              [attr.aria-label]="continueLabel(map)"
+              (click)="open(map)"
+            >
+              <app-triangles [count]="14" [seed]="5" />
+              <span class="label">Continue</span>
+            </button>
+
             @if (allowDelete()) {
               <div class="actions">
                 @if (confirmingId() === map.id) {
@@ -42,59 +74,57 @@ import { DifficultyCardComponent } from './difficulty-card.component';
                     [attr.aria-label]="'Delete ' + map.title + ' by ' + map.artist"
                     (click)="confirmingId.set(map.id)"
                   >
-                    Delete
+                    Delete set
                   </button>
                 }
               </div>
             }
           </div>
-
-          <ul class="difficulties" [attr.aria-label]="'Difficulties of ' + map.title">
-            @for (difficulty of map.difficulties; track difficulty.difficultyId) {
-              <li><app-difficulty-card [difficulty]="difficulty" /></li>
-            }
-          </ul>
-          @if (map.skipped.length > 0) {
-            <p class="skipped">
-              {{ map.skipped.length }} other {{ map.skipped.length === 1 ? 'difficulty' : 'difficulties' }}
-              skipped (not osu!standard, or unreadable).
-            </p>
-          }
         </li>
       }
     </ul>
   `,
   styles: `
     ul { list-style: none; margin: 0; padding: 0; }
-    .sets { display: flex; flex-direction: column; gap: 1rem; }
     .set {
-      padding: 1rem;
-      border: 1px solid var(--border);
-      border-radius: var(--radius);
-      background: var(--surface);
-    }
-    .head { display: flex; flex-wrap: wrap; gap: 0.75rem; justify-content: space-between; align-items: flex-start; }
-    .names { min-width: 0; flex: 1 1 16rem; }
-    .title { margin: 0; font-size: 1.125rem; overflow-wrap: anywhere; }
-    .artist { margin: 0.125rem 0 0; color: var(--text); font-size: 0.9375rem; font-weight: 700; overflow-wrap: anywhere; }
-    .meta {
       display: flex;
       flex-wrap: wrap;
-      gap: 0.125rem 1rem;
-      margin: 0.375rem 0 0;
-      color: var(--text-muted);
-      font-size: 0.75rem;
+      align-items: center;
+      justify-content: center;
+      gap: 1.5rem 2.5rem;
+      padding: 1.5rem 0;
     }
-    .meta strong { color: var(--text); font-weight: 700; }
+    .set + .set { border-top: 1px solid var(--border); }
+    .side {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 0.75rem;
+      flex: 0 1 15rem;
+      min-width: 12rem;
+    }
+    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1.25rem; margin: 0; }
+    dt { color: var(--text-muted); font-size: 0.75rem; }
+    dd { margin: 0; font-weight: 700; font-size: 0.875rem; overflow-wrap: anywhere; }
+    .note { margin: 0; color: var(--text-muted); font-size: 0.8125rem; }
+    .warning { margin: 0; color: var(--warning); font-size: 0.8125rem; }
+    .continue {
+      position: relative;
+      overflow: hidden;
+      isolation: isolate;
+      min-height: 3rem;
+      padding: 0.5rem 2.25rem;
+      font-size: 1.0625rem;
+      --triangles-color: #c4246b;
+      border-color: #c4246b;
+      background: #c4246b;
+    }
+    .continue:hover:not(:disabled) { border-color: #fff; }
+    .continue .label { position: relative; color: #fff; }
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .actions .quiet { padding-inline: 0; min-height: 2rem; border: 0; font-size: 0.875rem; }
+    .actions .quiet:hover:not(:disabled) { text-decoration: underline; }
     .confirm-text { font-size: 0.875rem; }
-    .difficulties {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(12rem, 1fr));
-      gap: 0.5rem;
-      margin-top: 0.75rem;
-    }
-    .skipped { margin: 0.5rem 0 0; color: var(--text-muted); font-size: 0.8125rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -106,6 +136,37 @@ export class MapLibraryComponent {
   readonly deleteMap = output<string>();
 
   protected readonly confirmingId = signal<string | null>(null);
+  /** Chosen difficulty per set ID. */
+  private readonly selections = signal<Readonly<Record<string, string>>>({});
+  private readonly router = inject(Router);
+
+  /** The chosen difficulty of a set; a set with one difficulty has it chosen already. */
+  protected selectedFor(map: LibraryMap): string | null {
+    return this.selections()[map.id] ?? (map.difficulties.length === 1 ? map.difficulties[0].difficultyId : null);
+  }
+
+  protected selectedDifficulty(map: LibraryMap): LibraryDifficulty | null {
+    const id = this.selectedFor(map);
+    return map.difficulties.find((d) => d.difficultyId === id) ?? null;
+  }
+
+  protected select(setId: string, difficultyId: string | null): void {
+    if (difficultyId) {
+      this.selections.update((all) => ({ ...all, [setId]: difficultyId }));
+    }
+  }
+
+  protected continueLabel(map: LibraryMap): string {
+    const d = this.selectedDifficulty(map);
+    return d ? `Continue with ${d.version} of ${map.title}` : `Pick a difficulty of ${map.title} first`;
+  }
+
+  protected open(map: LibraryMap): void {
+    const id = this.selectedFor(map);
+    if (id) {
+      void this.router.navigate(['/map', id]);
+    }
+  }
 
   protected confirmDelete(id: string): void {
     this.deleteMap.emit(id);

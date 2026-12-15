@@ -109,6 +109,8 @@ export class SectionInputsComponent {
   readonly maxLeadInMs = input(10_000);
   /** The section after expansion (shown when it differs from the selected one). */
   readonly expandedSection = input<Section | null>(null);
+  /** True while the section is being dragged on the timeline; the widened note waits until it stops. */
+  readonly dragging = input(false);
 
   protected readonly errors = signal<Partial<Record<Field, string>>>({});
   protected readonly startText = computed(() => formatTime(this.section().startMs));
@@ -117,7 +119,7 @@ export class SectionInputsComponent {
   protected readonly expandedNote = computed(() => {
     const expanded = this.expandedSection();
     const { startMs, endMs } = this.section();
-    if (!expanded || (expanded.startMs === startMs && expanded.endMs === endMs)) {
+    if (this.dragging() || !expanded || (expanded.startMs === startMs && expanded.endMs === endMs)) {
       return null;
     }
     return `Widened to ${formatTime(expanded.startMs)} – ${formatTime(expanded.endMs)} so no slider or spinner is cut in half.`;

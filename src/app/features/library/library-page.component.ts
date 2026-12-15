@@ -9,14 +9,15 @@ import { MapLibraryComponent } from './map-library.component';
   imports: [RouterLink, MapLibraryComponent, StatusMessageComponent],
   template: `
     <div class="page-head">
-      <h1>Library</h1>
+      <!-- Not shown, but keeps a page heading for screen readers. -->
+      <h1 class="sr-only">Library</h1>
       @if (library.maps().length > 0) {
         <p class="count">
-          {{ library.maps().length }} {{ library.maps().length === 1 ? 'set' : 'sets' }} |
+          {{ library.maps().length }} {{ library.maps().length === 1 ? 'set' : 'sets' }},
           {{ library.difficultyCount() }} {{ library.difficultyCount() === 1 ? 'difficulty' : 'difficulties' }}
         </p>
       }
-      <a routerLink="/" class="button">Import more</a>
+      <a routerLink="/" class="button import-more">Import more</a>
     </div>
 
     @if (library.error(); as error) {
@@ -41,9 +42,18 @@ import { MapLibraryComponent } from './map-library.component';
     }
   `,
   styles: `
-    .page-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.5rem 1rem; margin-bottom: 1rem; }
-    h1 { margin: 0; }
-    .count { margin: 0; color: var(--text-muted); flex: 1; }
+    .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1rem; }
+    .count { margin: 0; color: var(--text); font-weight: 700; }
+    .import-more { margin-left: auto; }
+    .sr-only {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      margin: 0;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
     .spaced { display: block; margin-bottom: 1rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

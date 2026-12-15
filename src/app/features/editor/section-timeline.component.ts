@@ -9,6 +9,7 @@ import {
   inject,
   input,
   model,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
@@ -90,6 +91,8 @@ export class SectionTimelineComponent {
   readonly audioStartMs = input<number | null>(null);
   readonly minSectionMs = input(250);
   readonly disabled = input(false);
+  /** True once a drag starts moving the section, false when it ends. */
+  readonly dragging = output<boolean>();
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
@@ -257,8 +260,8 @@ export class SectionTimelineComponent {
       gold: read('--gold', '#ffcc33'),
       muted: read('--text-muted', '#b5adc2'),
       text: read('--text', '#f1eef6'),
-      border: read('--border', '#3a3446'),
-      surface: read('--surface', '#1d1a25'),
+      border: read('--border', '#2e2e2e'),
+      surface: read('--surface', '#1c1c1c'),
     };
   }
 
@@ -289,6 +292,7 @@ export class SectionTimelineComponent {
       return;
     }
     if (!drag.moved && Math.abs(px - drag.downX) < 3) return;
+    if (!drag.moved) this.dragging.emit(true);
     drag.moved = true;
     const ms = this.toMs(px);
     const duration = this.durationMs();
@@ -320,6 +324,7 @@ export class SectionTimelineComponent {
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) return;
     this.drag = null;
+    if (drag.moved) this.dragging.emit(false);
     if (!drag.moved && drag.mode === 'create') {
       // A click: start the section here and keep its length.
       const length = drag.origin.endMs - drag.origin.startMs;
@@ -330,6 +335,7 @@ export class SectionTimelineComponent {
   }
 
   protected onPointerCancel(): void {
+    if (this.drag?.moved) this.dragging.emit(false);
     this.drag = null;
   }
 

@@ -63,35 +63,25 @@ const STAGE_TEXT: Record<ExportStage, string> = {
       </p>
     </details>
 
-    <button type="button" class="export" [disabled]="!plan() || busy()" (click)="exportMap.emit()">
-      <app-triangles [count]="18" [seed]="11" />
-      <span class="label">{{ busy() ? 'Exporting…' : 'Export practice map' }}</span>
-    </button>
-
-    <div class="result" aria-live="polite">
-      @switch (state().status) {
-        @case ('running') {
-          <app-status-message kind="loading" [title]="stageText()" />
-        }
-        @case ('error') {
-          <app-status-message kind="error" title="Export failed">
-            <p>{{ errorMessage() }}</p>
-          </app-status-message>
-        }
-        @case ('done') {
-          @if (download(); as file) {
-            <app-status-message [kind]="stale() ? 'info' : 'success'" [title]="stale() ? 'Settings changed since this export' : 'Practice map ready'">
-              <p>{{ file.fileName }} ({{ megabytes(file.sizeBytes) }} MB)</p>
-              <p><a class="button" [href]="file.url" [download]="file.fileName">Download .osz</a></p>
-              <p>
-                Open the file to import it into osu!. It shows up as a new difficulty, so your
-                original map stays untouched.
-              </p>
-            </app-status-message>
-          }
-        }
+    <div class="actions">
+      <button type="button" class="export" [disabled]="!plan() || busy()" (click)="exportMap.emit()">
+        <app-triangles [count]="18" [seed]="11" />
+        <span class="label">{{ busy() ? 'Exporting…' : 'Export practice map' }}</span>
+      </button>
+      @if (download(); as file) {
+        <a
+          class="button download"
+          [href]="file.url"
+          [download]="file.fileName"
+          [attr.aria-label]="'Download ' + file.fileName + ' (' + megabytes(file.sizeBytes) + ' MB)'"
+          [title]="file.fileName"
+        >
+          Download .osz
+        </a>
       }
     </div>
+
+    <p class="note" [class.error]="state().status === 'error'" aria-live="polite">{{ note() }}</p>
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 1rem; }
@@ -112,7 +102,6 @@ const STAGE_TEXT: Record<ExportStage, string> = {
       position: relative;
       overflow: hidden;
       isolation: isolate;
-      align-self: flex-start;
       min-height: 3rem;
       padding: 0.5rem 1.75rem;
       font-size: 1.0625rem;
@@ -121,8 +110,12 @@ const STAGE_TEXT: Record<ExportStage, string> = {
       background: #c4246b;
     }
     .export:hover:not(:disabled) { border-color: #fff; }
-    .export .label { position: relative; color: #fff; text-shadow: 0 1px 2px rgb(0 0 0 / 0.25); }
-    .result:empty { display: none; }
+    .export .label { position: relative; color: #fff; }
+    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+    .download { min-height: 3rem; padding: 0.5rem 1.5rem; font-size: 1.0625rem; }
+    .note { margin: -0.5rem 0 0; color: var(--text-muted); font-size: 0.8125rem; }
+    .note.error { color: var(--danger); font-weight: 600; }
+    .note:empty { display: none; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -138,13 +131,19 @@ export class ExportPanelComponent {
   readonly offsetChange = output<number>();
 
   protected readonly busy = computed(() => this.state().status === 'running');
-  protected readonly stageText = computed(() => {
+  /** One short line under the buttons: progress, an error, or that the download is out of date. */
+  protected readonly note = computed(() => {
     const state = this.state();
-    return state.status === 'running' ? STAGE_TEXT[state.stage] : '';
-  });
-  protected readonly errorMessage = computed(() => {
-    const state = this.state();
-    return state.status === 'error' ? state.message : '';
+    switch (state.status) {
+      case 'running':
+        return STAGE_TEXT[state.stage];
+      case 'error':
+        return `Export failed: ${state.message}`;
+      case 'done':
+        return this.stale() ? 'Settings changed since this export. Export again to include them.' : '';
+      default:
+        return '';
+    }
   });
   protected readonly download = computed(() => {
     const state = this.state();

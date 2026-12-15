@@ -1,6 +1,9 @@
 import { ChangeDetectionStrategy, Component, input, output, signal } from '@angular/core';
 import { TrianglesComponent } from '../../shared/triangles.component';
 
+/** What the last import did: drives the waveform colour and the line under it. */
+export type DropZoneStatus = 'idle' | 'busy' | 'success' | 'error';
+
 /**
  * Drop area plus a "Choose files" button. The button works on its own (no drag and drop on
  * mobile). No `accept` filter is set, because some mobile browsers grey out `.osz` files when one
@@ -19,11 +22,9 @@ import { TrianglesComponent } from '../../shared/triangles.component';
       (dragleave)="onDragLeave()"
       (drop)="onDrop($event)"
     >
-      <svg class="art" viewBox="0 0 48 48" aria-hidden="true">
-        <circle cx="24" cy="24" r="21" />
-        <circle cx="24" cy="24" r="13" />
-        <path d="M24 17v14M18 25l6 6 6-6" />
-      </svg>
+      <!-- The white waveform PNG used as a mask, so it can be tinted green or red. -->
+      <span class="art" [class]="status()" aria-hidden="true"></span>
+      <p class="status" [class]="status()" role="status">{{ message() }}</p>
       <p class="lead">Drop <strong>.osz</strong> files here</p>
       <p class="or">or</p>
       <button type="button" class="primary choose" [disabled]="disabled()" (click)="picker.click()">
@@ -39,7 +40,6 @@ import { TrianglesComponent } from '../../shared/triangles.component';
         (change)="onPicked(picker)"
         aria-label="Choose .osz files"
       />
-      <p class="hint">Beatmap sets downloaded from osu! (.osz). Nothing is uploaded: files stay on this device.</p>
     </div>
   `,
   styles: `
@@ -61,15 +61,24 @@ import { TrianglesComponent } from '../../shared/triangles.component';
     }
     .zone.disabled { opacity: 0.6; }
     .art {
-      width: 3.5rem;
-      height: 3.5rem;
-      fill: none;
-      stroke: var(--accent);
-      stroke-width: 2.5;
-      stroke-linecap: round;
-      stroke-linejoin: round;
+      width: 6rem;
+      aspect-ratio: 443 / 294;
+      background: var(--text);
+      -webkit-mask: url('/waveform.png') center / contain no-repeat;
+      mask: url('/waveform.png') center / contain no-repeat;
+      transition: background-color 0.2s;
     }
+    .art.success { background: var(--success); }
+    .art.error { background: var(--danger); }
+    .art.busy { animation: pulse 1s ease-in-out infinite alternate; }
+    @keyframes pulse { to { opacity: 0.35; } }
+    @media (prefers-reduced-motion: reduce) { .art.busy { animation: none; opacity: 0.6; } }
     p { margin: 0; }
+    .status { max-width: 32rem; font-size: 0.875rem; font-weight: 600; color: var(--text-muted); overflow-wrap: anywhere; }
+    .status:empty { display: none; }
+    .status.success { color: var(--success); }
+    .status.error { color: var(--danger); }
+    .status + .lead { margin-top: 0.5rem; }
     .lead { font-size: 1.125rem; }
     .or { color: var(--text-muted); font-size: 0.875rem; }
     .choose {
@@ -91,15 +100,16 @@ import { TrianglesComponent } from '../../shared/triangles.component';
     }
     .choose .label {
       position: relative;
-      text-shadow: 0 1px 2px rgb(0 0 0 / 0.25);
       color: #fff;
     }
-    .hint { margin-top: 0.5rem; color: var(--text-muted); font-size: 0.875rem; max-width: 32rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class FileDropZoneComponent {
   readonly disabled = input(false);
+  readonly status = input<DropZoneStatus>('idle');
+  /** One short line about the last import (or the one in progress), shown under the waveform. */
+  readonly message = input<string | null>(null);
   readonly filesSelected = output<File[]>();
 
   protected readonly dragOver = signal(false);

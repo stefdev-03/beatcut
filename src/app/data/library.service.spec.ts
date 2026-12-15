@@ -57,10 +57,10 @@ describe('LibraryService', () => {
   });
 
   it.each([
-    ['a text file', new File(['hello'], 'notes.osz'), /not an \.osz/],
-    ['a zip without .osu files', oszFile('x.osz', { 'readme.txt': 'hi' }), /no beatmap/],
-    ['a mania-only set', oszFile('mania.osz', { 'mania.osu': NON_STANDARD_OSU }), /no osu!standard/],
-    ['a damaged zip', new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3])], 'broken.osz'), /damaged/],
+    ['a text file', new File(['hello'], 'notes.osz'), /not an \.osz/i],
+    ['a zip without .osu files', oszFile('x.osz', { 'readme.txt': 'hi' }), /no beatmap/i],
+    ['a mania-only set', oszFile('mania.osz', { 'mania.osu': NON_STANDARD_OSU }), /no osu!standard/i],
+    ['a damaged zip', new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04, 1, 2, 3])], 'broken.osz'), /damaged/i],
   ])('rejects %s with a clear message', async (_label, file, message) => {
     const { service } = setup();
     const result = await service.importFile(file);

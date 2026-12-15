@@ -7,7 +7,10 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   template: `
     <header>
       <div class="bar">
-        <a routerLink="/" class="brand">beat<span>cut</span></a>
+        <a routerLink="/" class="brand" aria-label="beat!cut home">
+          <img class="logo" src="waveform.png" alt="" width="443" height="294" />
+          <span aria-hidden="true">beat!<span class="cut">cut</span></span>
+        </a>
         <nav aria-label="Main">
           <a routerLink="/" routerLinkActive="active" ariaCurrentWhenActive="page" [routerLinkActiveOptions]="{ exact: true }">Import</a>
           <a routerLink="/library" routerLinkActive="active" ariaCurrentWhenActive="page">Library</a>
@@ -17,12 +20,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
     <main>
       <router-outlet />
     </main>
-    <footer>
-      <p>
-        beatcut is a fan-made tool and is not affiliated with, endorsed by or connected to ppy Pty Ltd.
-        osu! is a trademark of ppy Pty Ltd.
-      </p>
-    </footer>
+    <p class="disclaimer">not affiliated or endorsed by ppy Pty Ltd</p>
   `,
   styles: `
     header {
@@ -47,8 +45,12 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       letter-spacing: -0.02em;
       color: var(--text);
       text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
     }
-    .brand span { color: var(--accent); }
+    .logo { width: 2.25rem; height: auto; }
+    .brand .cut { color: var(--accent); }
     nav { display: flex; gap: 0.25rem; }
     nav a {
       padding: 0.5rem 0.75rem;
@@ -65,14 +67,19 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       min-height: 100vh;
     }
     main { flex: 1; width: 100%; padding-top: 1.5rem; padding-bottom: 3rem; }
-    footer {
-      border-top: 1px solid var(--border);
-      padding: 1rem;
+    /* Always on screen, pinned to the bottom of the window. */
+    .disclaimer {
+      position: fixed;
+      inset: auto 0 0;
+      margin: 0;
+      padding: 0.375rem 1rem;
       color: var(--text-muted);
-      font-size: 0.8125rem;
+      font-size: 0.75rem;
       text-align: center;
+      /* Same colour as the page, so content scrolling underneath never shows through the text. */
+      background: var(--bg);
+      pointer-events: none;
     }
-    footer p { max-width: var(--max-width); margin: 0 auto; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
