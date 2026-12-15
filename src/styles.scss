@@ -110,6 +110,31 @@ button.quiet:hover:not(:disabled) {
   border-color: var(--danger);
 }
 
+input[type='text'],
+input[type='number'] {
+  min-height: 2.5rem;
+  padding: 0.4rem 0.6rem;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--text);
+  font: inherit;
+  font-weight: 600;
+}
+
+input[type='text']:hover,
+input[type='number']:hover {
+  border-color: var(--text-muted);
+}
+
+input[aria-invalid='true'] {
+  border-color: var(--danger);
+}
+
+input[type='range'] {
+  accent-color: var(--accent);
+}
+
 :focus-visible {
   outline: 3px solid var(--focus);
   outline-offset: 2px;

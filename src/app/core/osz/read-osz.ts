@@ -85,7 +85,7 @@ export function isOsuFile(path: string): boolean {
  * @throws OszReadError when the file is not a ZIP, has no .osu files, or has no osu!standard difficulty.
  */
 export function readOsz(bytes: Uint8Array): OszContents {
-  const files = unzipArchive(bytes);
+  const files = unzipOsz(bytes);
   const osuPaths = Object.keys(files).filter(isOsuFile);
   if (osuPaths.length === 0) {
     throw new OszReadError('no-osu-files', 'This archive does not contain any .osu files.');
@@ -118,7 +118,11 @@ export function readOsz(bytes: Uint8Array): OszContents {
   return { files, difficulties, skipped };
 }
 
-function unzipArchive(bytes: Uint8Array): OszFiles {
+/**
+ * Unzips an .osz without reading its difficulties (folder entries are dropped).
+ * @throws OszReadError `not-a-zip`.
+ */
+export function unzipOsz(bytes: Uint8Array): OszFiles {
   let entries: Record<string, Uint8Array>;
   try {
     entries = unzipSync(bytes);

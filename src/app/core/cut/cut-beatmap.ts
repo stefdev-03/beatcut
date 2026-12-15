@@ -2,11 +2,12 @@ import { Beatmap, HitObject, HitType } from 'osu-classes';
 import { ParsedBeatmap } from '../beatmap/parse';
 import { rewriteHitObjectLine } from '../beatmap/hit-object-lines';
 import { serializeBeatmap } from '../beatmap/serialize';
-import { isSpinner, objectEndTime } from '../beatmap/timing';
+import { isSpinner } from '../beatmap/timing';
 import { applySettings, DifficultySettings } from '../difficulty/apply-settings';
 import { formatClock } from '../time-format';
 import { carryTiming } from './carry-timing';
-import { expandSection, Section } from './expand-section';
+import { Section } from './expand-section';
+import { CutError, objectSpans, planSection } from './plan-section';
 import {
   shiftBookmarks,
   shiftBreaks,
@@ -16,9 +17,8 @@ import {
 } from './shift-times';
 
 export type { Section } from './expand-section';
-
-export const DEFAULT_LEAD_IN_MS = 2000;
-export const DEFAULT_TAIL_MS = 1000;
+export { CutError, DEFAULT_LEAD_IN_MS, DEFAULT_TAIL_MS } from './plan-section';
+export type { CutErrorCode } from './plan-section';
 export const PRACTICE_AUDIO_FILENAME = 'practice.wav';
 export const PRACTICE_TAG = 'practice';
 /** Cut maps are always written in this .osu format version. */
@@ -62,18 +62,6 @@ export interface CutResult {
   objectCount: number;
 }
 
-export type CutErrorCode = 'invalid-section' | 'empty-section' | 'no-timing';
-
-export class CutError extends Error {
-  constructor(
-    readonly code: CutErrorCode,
-    message: string,
-  ) {
-    super(message);
-    this.name = 'CutError';
-  }
-}
-
 /**
  * Cuts one section out of a beatmap into a new, self-contained practice map
  * (AGENTS.md section 5). Pure: the source is never changed.
@@ -84,37 +72,11 @@ export function cutBeatmap(
   options: CutOptions = {},
 ): CutResult {
   const { beatmap: original, hitObjectLines } = source;
-  const leadInMs = Math.max(0, options.leadInMs ?? DEFAULT_LEAD_IN_MS);
-  const tailMs = Math.max(0, options.tailMs ?? DEFAULT_TAIL_MS);
-  validateSection(requestedSection);
 
-  // 1. Expand the section so sliders and spinners stay whole.
-  const spans = original.hitObjects.map((object) => ({
-    startTime: object.startTime,
-    endTime: objectEndTime(original, object),
-  }));
-  const section = expandSection(spans, {
-    startMs: Math.max(0, requestedSection.startMs),
-    endMs: requestedSection.endMs,
-  });
-
-  // 3. Keep objects that start inside the section.
-  const keptIndexes = original.hitObjects
-    .map((object, index) => ({ object, index }))
-    .filter(
-      ({ object }) => object.startTime >= section.startMs && object.startTime <= section.endMs,
-    )
-    .map(({ index }) => index);
-  if (keptIndexes.length === 0) {
-    throw new CutError('empty-section', 'There are no hit objects in this section.');
-  }
-  const firstObjectMs = original.hitObjects[keptIndexes[0]].startTime;
-  const lastObjectEndMs = Math.max(...keptIndexes.map((i) => spans[i].endTime));
-
-  // 2. Audio window: lead-in before the section, a short tail after the last object.
-  const audioStartMs = Math.round(Math.max(0, section.startMs - leadInMs));
-  const songEnd = options.songLengthMs ?? Number.POSITIVE_INFINITY;
-  const audioEndMs = Math.min(songEnd, Math.max(section.endMs, lastObjectEndMs) + tailMs);
+  // 1-3. Expand the section so sliders and spinners stay whole, keep the objects that start
+  // inside it, and choose the audio window (lead-in before, a short tail after the last object).
+  const plan = planSection(objectSpans(original), requestedSection, options);
+  const { section, keptIndexes, firstObjectMs, audioStartMs, audioEndMs } = plan;
   // Every time moves by -audioStartMs. Files older than v5 also get osu!'s 24 ms early-format
   // offset, because the cut map is written as v14, where osu! no longer adds it.
   const formatOffset = original.fileFormat < 5 ? EARLY_FORMAT_OFFSET_MS : 0;
@@ -170,11 +132,10 @@ export function cutBeatmap(
       : null,
     requestedSection,
     section,
-    expanded:
-      section.startMs !== requestedSection.startMs || section.endMs !== requestedSection.endMs,
+    expanded: plan.expanded,
     audioStartMs,
     audioEndMs,
-    objectCount: keptIndexes.length,
+    objectCount: plan.objectCount,
   };
 }
 
@@ -186,12 +147,6 @@ export function serializeCut(result: CutResult): string {
 /** "<version> [Practice mm:ss–mm:ss]" */
 export function practiceVersion(version: string, section: Section): string {
   return `${version} [Practice ${formatClock(section.startMs)}–${formatClock(section.endMs)}]`;
-}
-
-function validateSection({ startMs, endMs }: Section): void {
-  if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs || endMs < 0) {
-    throw new CutError('invalid-section', 'The section must end after it starts.');
-  }
 }
 
 function shiftObject(object: HitObject, shift: number, newCombo: boolean): HitObject {
