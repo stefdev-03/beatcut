@@ -199,15 +199,19 @@ import { SectionTimelineComponent } from './section-timeline.component';
     .section-head h2 { margin: 0; }
     .section-tools { display: flex; gap: 0.25rem; }
     .tool {
-      min-width: 2rem;
-      min-height: 2rem;
-      padding: 0 0.5rem;
-      border-radius: var(--radius);
+      box-sizing: border-box;
+      flex: none;
+      width: 2rem;
+      height: 2rem;
+      min-width: 0;
+      min-height: 0;
+      padding: 0;
+      border-radius: 50%;
       font-size: 0.875rem;
       font-variant-numeric: tabular-nums lining-nums;
     }
     .badge { display: inline-flex; align-items: center; justify-content: center; border: 1px solid; font-weight: 600; }
-    .tool.active { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+    .tool.active { border-color: #fff; color: #fff; }
     .tool svg { width: 0.875rem; height: 0.875rem; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
     .inputs { display: block; margin-top: 1rem; }
   `,
