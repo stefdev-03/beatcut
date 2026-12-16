@@ -1,13 +1,16 @@
 import { computed, inject, Injectable, signal } from '@angular/core';
-import { OszReadError, readOsz } from '../core/osz/read-osz';
+import { OszReadError, readOsz, unzipOsz } from '../core/osz/read-osz';
 import {
   createLibraryEntry,
   LibraryDifficulty,
   LibraryMap,
   looksLikeZip,
+  needsStarRatings,
   sha256Hex,
   sortLibrary,
+  withStarRatings,
 } from './library-entry';
+import { makeBackgroundThumbnail } from './thumbnail';
 import { LIBRARY_STORAGE } from './library.store';
 
 export type ImportResult =
@@ -66,7 +69,7 @@ export class LibraryService {
         return { status: 'duplicate', fileName, map: existing };
       }
       const contents = readOsz(bytes);
-      const map = createLibraryEntry({
+      const entry = createLibraryEntry({
         contents,
         fileName,
         sizeBytes: bytes.length,
@@ -74,6 +77,11 @@ export class LibraryService {
         importedAt: Date.now(),
         newId: () => crypto.randomUUID(),
       });
+      const background = await makeBackgroundThumbnail(
+        contents.files,
+        contents.difficulties.map((d) => d.backgroundFile),
+      );
+      const map: LibraryMap = { ...entry, background };
       await this.storage.put(map, new Blob([bytes], { type: 'application/x-osu-beatmap-archive' }));
       this.mapsState.update((maps) => sortLibrary([...maps, map]));
       return { status: 'imported', fileName, map };
@@ -105,13 +113,43 @@ export class LibraryService {
     this.loadingState.set(true);
     this.errorState.set(null);
     try {
-      this.mapsState.set(sortLibrary(await this.storage.list()));
+      const maps = await this.storage.list();
+      this.mapsState.set(sortLibrary(maps));
       this.loadedState.set(true);
+      void this.upgradeOldEntries(maps);
     } catch (error) {
       this.errorState.set(errorMessage(error));
       this.loadPromise = null; // allow a retry
     } finally {
       this.loadingState.set(false);
+    }
+  }
+
+  /**
+   * Sets imported before star ratings or background thumbnails existed get them made once from
+   * their archive and saved. Runs after the list is shown; a set that fails keeps showing without.
+   */
+  private async upgradeOldEntries(maps: readonly LibraryMap[]): Promise<void> {
+    for (const map of maps.filter((m) => needsStarRatings(m) || m.background === undefined)) {
+      try {
+        const archive = await this.storage.getArchive(map.id);
+        if (!archive) {
+          continue;
+        }
+        const files = unzipOsz(new Uint8Array(await archive.arrayBuffer()));
+        let updated = needsStarRatings(map) ? withStarRatings(map, files) : map;
+        if (updated.background === undefined) {
+          const background = await makeBackgroundThumbnail(
+            files,
+            updated.difficulties.map((d) => d.backgroundFile),
+          );
+          updated = { ...updated, background };
+        }
+        await this.storage.put(updated, archive);
+        this.mapsState.update((all) => all.map((m) => (m.id === updated.id ? updated : m)));
+      } catch {
+        // Leave this set as it is: no colour circles and/or no background.
+      }
     }
   }
 }

@@ -10,7 +10,7 @@ import { filter, skip } from 'rxjs';
     <header>
       <div class="bar">
         <a routerLink="/" class="brand" aria-label="beat!cut home">
-          <img class="logo" src="waveform.png" alt="" width="443" height="294" />
+          <img class="logo" src="logo.svg" alt="" width="443" height="294" />
           <span aria-hidden="true">beat!<span class="cut">cut</span></span>
         </a>
         <nav aria-label="Main">

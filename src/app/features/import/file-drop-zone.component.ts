@@ -22,7 +22,7 @@ export type DropZoneStatus = 'idle' | 'busy' | 'success' | 'error';
       (dragleave)="onDragLeave()"
       (drop)="onDrop($event)"
     >
-      <!-- The white waveform PNG used as a mask, so it can be tinted green or red. -->
+      <!-- The white logo SVG used as a mask, so it can be tinted green or red. -->
       <span class="art" [class]="status()" aria-hidden="true"></span>
       <p class="status" [class]="status()" role="status">{{ message() }}</p>
       <p class="lead">Drop <strong>.osz</strong> files here</p>
@@ -64,8 +64,8 @@ export type DropZoneStatus = 'idle' | 'busy' | 'success' | 'error';
       width: 6rem;
       aspect-ratio: 443 / 294;
       background: var(--text);
-      -webkit-mask: url('/waveform.png') center / contain no-repeat;
-      mask: url('/waveform.png') center / contain no-repeat;
+      -webkit-mask: url('/logo.svg') center / contain no-repeat;
+      mask: url('/logo.svg') center / contain no-repeat;
       transition: background-color 0.2s;
     }
     .art.success { background: var(--success); }

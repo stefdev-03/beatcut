@@ -2,6 +2,7 @@ import { unzipSync } from 'fflate';
 import { Beatmap } from 'osu-classes';
 import { parseBeatmapBytes } from '../beatmap/parse';
 import { lastObjectEndTime } from '../beatmap/timing';
+import { calculateStarRating } from '../difficulty/star-rating';
 
 /** osu!standard. Other modes (taiko 1, catch 2, mania 3) are skipped. */
 export const STANDARD_MODE = 0;
@@ -32,6 +33,8 @@ export interface DifficultySummary {
   beatmapId: number;
   beatmapSetId: number;
   objectCount: number;
+  /** osu!standard star rating without mods (two decimals), or null if it could not be calculated. */
+  starRating: number | null;
   /** When the last hit object ends, in ms from the start of the audio. */
   lengthMs: number;
   /** Archive path of the audio file, or null if the archive does not contain it. */
@@ -49,7 +52,7 @@ export interface SkippedDifficulty {
 
 export interface OszContents {
   files: OszFiles;
-  /** osu!standard difficulties, sorted by object count (a rough difficulty order). */
+  /** osu!standard difficulties, easiest first (see `compareDifficulties`). */
   difficulties: DifficultySummary[];
   /** .osu files that were left out, and why. */
   skipped: SkippedDifficulty[];
@@ -114,8 +117,22 @@ export function readOsz(bytes: Uint8Array): OszContents {
       'This archive has no osu!standard difficulties that could be read.',
     );
   }
-  difficulties.sort((a, b) => a.objectCount - b.objectCount);
+  difficulties.sort(compareDifficulties);
   return { files, difficulties, skipped };
+}
+
+/**
+ * Easiest first: by star rating like osu! does, falling back to object count when a rating is
+ * missing (older library entries, or the calculator failed).
+ */
+export function compareDifficulties(
+  a: Pick<DifficultySummary, 'starRating' | 'objectCount'>,
+  b: Pick<DifficultySummary, 'starRating' | 'objectCount'>,
+): number {
+  if (a.starRating != null && b.starRating != null && a.starRating !== b.starRating) {
+    return a.starRating - b.starRating;
+  }
+  return a.objectCount - b.objectCount;
 }
 
 /**
@@ -150,6 +167,7 @@ function summarize(fileName: string, beatmap: Beatmap, files: OszFiles): Difficu
     beatmapId: metadata.beatmapId,
     beatmapSetId: metadata.beatmapSetId,
     objectCount: beatmap.hitObjects.length,
+    starRating: calculateStarRating(beatmap),
     lengthMs: lastObjectEndTime(beatmap),
     audioFile: findFile(files, general.audioFilename),
     backgroundFile: events.backgroundPath ? findFile(files, events.backgroundPath) : null,

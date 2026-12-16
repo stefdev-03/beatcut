@@ -2,6 +2,8 @@ import {
   afterNextRender,
   ChangeDetectionStrategy,
   Component,
+  computed,
+  DestroyRef,
   DOCUMENT,
   inject,
   Injector,
@@ -25,7 +27,10 @@ import { DifficultySelectComponent } from './difficulty-select.component';
   template: `
     <ul class="sets">
       @for (map of maps(); track map.id) {
-        <li class="set">
+        <li class="set" [class.has-bg]="backgroundUrls()[map.id]">
+          @if (backgroundUrls()[map.id]; as url) {
+            <img class="bg" [src]="url" alt="" aria-hidden="true" />
+          }
           <div class="main">
             <hgroup class="song">
               <h2 class="title">{{ map.title }}</h2>
@@ -103,16 +108,43 @@ import { DifficultySelectComponent } from './difficulty-select.component';
   `,
   styles: `
     ul { list-style: none; margin: 0; padding: 0; }
+    /* Each set is a card with its background image behind it (40% opacity). */
     .set {
+      position: relative;
+      z-index: 1;
       display: flex;
       flex-wrap: wrap;
-      align-items: flex-start;
+      /* Both columns are centred vertically in the card. */
+      align-items: center;
       justify-content: space-between;
       gap: 1.5rem 2.5rem;
-      padding: 1.5rem 0;
+      padding: 1.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    /* A set whose difficulty list is open sits above the next set, so the list isn't covered. */
+    .set:has([aria-expanded='true']) { z-index: 2; }
+    .set + .set { margin-top: 1rem; }
+    /* A soft shadow keeps the text readable on bright or busy images. */
+    .set.has-bg { background: var(--bg); text-shadow: 0 1px 3px rgb(0 0 0 / 0.9), 0 0 8px rgb(0 0 0 / 0.6); }
+    .bg {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: inherit;
+      opacity: 0.4;
+      pointer-events: none;
     }
     .main { display: flex; flex-direction: column; gap: 1rem; flex: 1 1 18rem; min-width: 0; }
     .song { margin: 0; min-width: 0; }
+    /*
+     * The title uses the whole left column (it wraps 2.5rem before the right-hand column).
+     * The artist wraps earlier: at full width about 74 characters fit, lines stop at about 55 (41ch).
+     */
     .title {
       margin: 0;
       font-size: clamp(1.35rem, 4vw, 1.9rem);
@@ -121,21 +153,23 @@ import { DifficultySelectComponent } from './difficulty-select.component';
       letter-spacing: 0.01em;
       overflow-wrap: anywhere;
     }
-    .artist { margin: 0.15rem 0 0; font-size: 1.05rem; font-weight: 600; color: var(--text-muted); overflow-wrap: anywhere; }
-    .set + .set { border-top: 1px solid var(--border); }
+    .artist { max-width: 41ch; margin: 0.15rem 0 0; font-size: 1.05rem; font-weight: 400; overflow-wrap: anywhere; }
     .side {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
       gap: 0.75rem;
-      flex: 0 1 15rem;
-      min-width: 12rem;
+      /* Only as wide as its content, so the space on the right matches the card's left padding. */
+      flex: 0 0 auto;
+      max-width: 100%;
+      /* Sits a little in from the card's right edge. */
+      margin-right: 1rem;
     }
-    .meta { display: grid; grid-template-columns: 1fr 1fr; gap: 0.5rem 1.25rem; margin: 0; }
-    dt { color: var(--text-muted); font-size: 0.75rem; }
+    .meta { display: grid; grid-template-columns: auto auto; gap: 0.5rem 1.25rem; margin: 0; }
+    dt { font-size: 0.75rem; }
     dd { margin: 0; font-weight: 700; font-size: 0.875rem; overflow-wrap: anywhere; }
-    .note { margin: 0; color: var(--text-muted); font-size: 0.8125rem; }
-    .warning { margin: 0; color: var(--warning); font-size: 0.8125rem; }
+    .note { margin: 0; max-width: 14rem; font-size: 0.8125rem; }
+    .warning { margin: 0; max-width: 14rem; color: var(--warning); font-size: 0.8125rem; }
     .continue {
       position: relative;
       overflow: hidden;
@@ -150,8 +184,8 @@ import { DifficultySelectComponent } from './difficulty-select.component';
     .continue:hover:not(:disabled) { border-color: #fff; }
     .continue .label { position: relative; color: #fff; }
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
-    .actions .quiet { padding-inline: 0; min-height: 2rem; border: 0; font-size: 0.875rem; }
-    .actions .quiet:hover:not(:disabled) { text-decoration: underline; }
+    .actions .quiet { padding-inline: 0; min-height: 2rem; border: 0; color: var(--text); font-size: 0.875rem; font-weight: 400; }
+    .actions .quiet:hover:not(:disabled) { color: var(--danger); }
     .confirm-text { font-size: 0.875rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -169,6 +203,39 @@ export class MapLibraryComponent {
   private readonly router = inject(Router);
   private readonly injector = inject(Injector);
   private readonly document = inject(DOCUMENT);
+
+  /** Object URL per background thumbnail, kept while its set is listed and revoked after. */
+  private readonly objectUrls = new Map<Blob, string>();
+  /** Background image URL per set ID (sets without a thumbnail are left out). */
+  protected readonly backgroundUrls = computed(() => {
+    const urls: Record<string, string> = {};
+    const used = new Set<Blob>();
+    for (const map of this.maps()) {
+      if (map.background) {
+        let url = this.objectUrls.get(map.background);
+        if (!url) {
+          url = URL.createObjectURL(map.background);
+          this.objectUrls.set(map.background, url);
+        }
+        urls[map.id] = url;
+        used.add(map.background);
+      }
+    }
+    for (const [blob, url] of this.objectUrls) {
+      if (!used.has(blob)) {
+        URL.revokeObjectURL(url);
+        this.objectUrls.delete(blob);
+      }
+    }
+    return urls;
+  });
+
+  constructor() {
+    inject(DestroyRef).onDestroy(() => {
+      for (const url of this.objectUrls.values()) URL.revokeObjectURL(url);
+      this.objectUrls.clear();
+    });
+  }
 
   /** The chosen difficulty of a set; the first difficulty until the user picks another. */
   protected selectedFor(map: LibraryMap): string | null {

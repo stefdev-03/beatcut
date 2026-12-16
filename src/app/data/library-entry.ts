@@ -1,4 +1,13 @@
-import { DifficultySummary, OszContents, SkippedDifficulty } from '../core/osz/read-osz';
+import { parseBeatmapBytes } from '../core/beatmap/parse';
+import { calculateStarRating } from '../core/difficulty/star-rating';
+import {
+  compareDifficulties,
+  DifficultySummary,
+  findFile,
+  OszContents,
+  OszFiles,
+  SkippedDifficulty,
+} from '../core/osz/read-osz';
 
 /** One osu!standard difficulty of an imported set, as kept in the library. */
 export interface LibraryDifficulty extends DifficultySummary {
@@ -24,12 +33,18 @@ export interface LibraryMap {
   artist: string;
   creator: string;
   beatmapSetId: number;
-  /** osu!standard difficulties, easiest (fewest objects) first. */
+  /** osu!standard difficulties, easiest (lowest star rating) first. */
   difficulties: LibraryDifficulty[];
   /** Copy of `difficulties[].difficultyId`, indexed so the editor can find a difficulty quickly. */
   difficultyIds: string[];
   /** .osu files that were left out (other modes, unreadable). */
   skipped: SkippedDifficulty[];
+  /**
+   * Scaled-down JPEG of the set's background image, shown behind the set in the library.
+   * null when the set has none (or it could not be read); missing on sets imported before
+   * thumbnails existed, which get one made later.
+   */
+  background?: Blob | null;
 }
 
 export interface LibraryEntryInput {
@@ -62,6 +77,36 @@ export function createLibraryEntry(input: LibraryEntryInput): LibraryMap {
     difficultyIds: difficulties.map((d) => d.difficultyId),
     skipped: contents.skipped.map((s) => ({ ...s })),
   };
+}
+
+/** True when a set was imported before star ratings were stored (the field is missing). */
+export function needsStarRatings(map: LibraryMap): boolean {
+  return map.difficulties.some((d) => d.starRating === undefined);
+}
+
+/**
+ * Returns a copy of the set with star ratings filled in for difficulties that lack one,
+ * re-sorted easiest first. Difficulties whose .osu cannot be found or read get `null`.
+ */
+export function withStarRatings(map: LibraryMap, files: OszFiles): LibraryMap {
+  const difficulties = map.difficulties
+    .map((d) => {
+      if (d.starRating !== undefined) {
+        return d;
+      }
+      const path = findFile(files, d.fileName);
+      let starRating: number | null = null;
+      if (path) {
+        try {
+          starRating = calculateStarRating(parseBeatmapBytes(files[path]));
+        } catch {
+          starRating = null;
+        }
+      }
+      return { ...d, starRating };
+    })
+    .sort(compareDifficulties);
+  return { ...map, difficulties, difficultyIds: difficulties.map((d) => d.difficultyId) };
 }
 
 /** Newest import first; ties broken by artist and title so the order is stable. */

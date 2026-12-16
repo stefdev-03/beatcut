@@ -1,7 +1,15 @@
 import { zipSync } from 'fflate';
 import { readOsz } from '../core/osz/read-osz';
 import { CONSTANT_TEMPO_OSU, NON_STANDARD_OSU, textBytes } from '../core/testing/fixtures';
-import { createLibraryEntry, looksLikeZip, sha256Hex, sortLibrary, LibraryMap } from './library-entry';
+import {
+  createLibraryEntry,
+  looksLikeZip,
+  needsStarRatings,
+  sha256Hex,
+  sortLibrary,
+  LibraryMap,
+  withStarRatings,
+} from './library-entry';
 
 function contents() {
   return readOsz(
@@ -43,6 +51,35 @@ describe('createLibraryEntry', () => {
     });
     expect('files' in entry).toBe(false);
     expect(structuredClone(entry)).toEqual(entry);
+  });
+});
+
+describe('withStarRatings', () => {
+  it('fills in missing ratings from the archive and leaves known ones alone', () => {
+    const entry = createLibraryEntry({
+      contents: contents(),
+      fileName: 'set.osz',
+      sizeBytes: 1,
+      sha256: '',
+      importedAt: 0,
+      newId: () => crypto.randomUUID(),
+    });
+    expect(needsStarRatings(entry)).toBe(false);
+    const rated = entry.difficulties[0].starRating;
+    expect(rated).toBeGreaterThan(0);
+
+    // An entry stored before star ratings existed has no field at all.
+    const { starRating: _, ...legacy } = entry.difficulties[0];
+    const old = { ...entry, difficulties: [legacy] } as unknown as LibraryMap;
+    expect(needsStarRatings(old)).toBe(true);
+
+    const updated = withStarRatings(old, { 'map.osu': textBytes(CONSTANT_TEMPO_OSU) });
+    expect(updated.difficulties[0].starRating).toBe(rated);
+    expect(needsStarRatings(updated)).toBe(false);
+    expect(old.difficulties[0]).not.toHaveProperty('starRating');
+
+    const missing = withStarRatings(old, {});
+    expect(missing.difficulties[0].starRating).toBeNull();
   });
 });
 

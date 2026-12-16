@@ -45,6 +45,7 @@ describe('readOsz', () => {
         beatmapId: 123,
         beatmapSetId: 45,
         objectCount: 4,
+        starRating: expect.any(Number),
         lengthMs: 12000,
         audioFile: 'audio.mp3',
         backgroundFile: 'bg.jpg',
