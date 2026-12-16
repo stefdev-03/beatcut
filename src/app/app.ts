@@ -1,5 +1,7 @@
-import { ChangeDetectionStrategy, Component } from '@angular/core';
-import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { ChangeDetectionStrategy, Component, ElementRef, inject, viewChild } from '@angular/core';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, skip } from 'rxjs';
 
 @Component({
   selector: 'app-root',
@@ -17,7 +19,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
         </nav>
       </div>
     </header>
-    <main>
+    <main #main tabindex="-1">
       <router-outlet />
     </main>
     <p class="disclaimer">not affiliated or endorsed by ppy Pty Ltd</p>
@@ -67,6 +69,8 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       min-height: 100vh;
     }
     main { flex: 1; width: 100%; padding-top: 1.5rem; padding-bottom: 3rem; }
+    /* Focused by code after navigation (see below); no ring around the whole page. */
+    main:focus { outline: none; }
     /* Always on screen, pinned to the bottom of the window. */
     .disclaimer {
       position: fixed;
@@ -83,4 +87,18 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
-export class App {}
+export class App {
+  private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
+
+  constructor() {
+    // After moving to another page, put keyboard focus at the start of the new content, so the
+    // next Tab lands on the page instead of starting again from the header. Not on the first load.
+    inject(Router)
+      .events.pipe(
+        filter((event) => event instanceof NavigationEnd),
+        skip(1),
+        takeUntilDestroyed(),
+      )
+      .subscribe(() => this.main().nativeElement.focus({ preventScroll: true }));
+  }
+}

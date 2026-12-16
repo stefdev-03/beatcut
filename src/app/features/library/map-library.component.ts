@@ -1,4 +1,14 @@
-import { ChangeDetectionStrategy, Component, inject, input, output, signal } from '@angular/core';
+import {
+  afterNextRender,
+  ChangeDetectionStrategy,
+  Component,
+  DOCUMENT,
+  inject,
+  Injector,
+  input,
+  output,
+  signal,
+} from '@angular/core';
 import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { LibraryDifficulty, LibraryMap } from '../../data/library-entry';
@@ -60,7 +70,7 @@ import { DifficultySelectComponent } from './difficulty-select.component';
             </button>
 
             @if (allowDelete()) {
-              <div class="actions">
+              <div class="actions" (keydown.escape)="cancelDelete(map.id)">
                 @if (confirmingId() === map.id) {
                   <span class="confirm-text" [id]="'confirm-' + map.id">Delete this set?</span>
                   <button
@@ -72,13 +82,14 @@ import { DifficultySelectComponent } from './difficulty-select.component';
                   >
                     {{ busyId() === map.id ? 'Deleting…' : 'Delete' }}
                   </button>
-                  <button type="button" (click)="confirmingId.set(null)">Cancel</button>
+                  <button type="button" [id]="'cancel-delete-' + map.id" (click)="cancelDelete(map.id)">Cancel</button>
                 } @else {
                   <button
                     type="button"
                     class="quiet"
+                    [id]="'delete-' + map.id"
                     [attr.aria-label]="'Delete ' + map.title + ' by ' + map.artist"
-                    (click)="confirmingId.set(map.id)"
+                    (click)="startDelete(map.id)"
                   >
                     Delete set
                   </button>
@@ -156,6 +167,8 @@ export class MapLibraryComponent {
   /** Chosen difficulty per set ID. */
   private readonly selections = signal<Readonly<Record<string, string>>>({});
   private readonly router = inject(Router);
+  private readonly injector = inject(Injector);
+  private readonly document = inject(DOCUMENT);
 
   /** The chosen difficulty of a set; the first difficulty until the user picks another. */
   protected selectedFor(map: LibraryMap): string | null {
@@ -183,6 +196,24 @@ export class MapLibraryComponent {
     if (id) {
       void this.router.navigate(['/map', id]);
     }
+  }
+
+  /** Shows the confirmation and moves focus to its Cancel button, the safe choice. */
+  protected startDelete(id: string): void {
+    this.confirmingId.set(id);
+    this.focusAfterRender(`cancel-delete-${id}`);
+  }
+
+  /** Hides the confirmation and puts focus back on "Delete set" (Cancel or Escape). */
+  protected cancelDelete(id: string): void {
+    if (this.confirmingId() !== id) return;
+    this.confirmingId.set(null);
+    this.focusAfterRender(`delete-${id}`);
+  }
+
+  /** The clicked button is replaced, so focus would fall back to the page without this. */
+  private focusAfterRender(elementId: string): void {
+    afterNextRender(() => this.document.getElementById(elementId)?.focus(), { injector: this.injector });
   }
 
   protected confirmDelete(id: string): void {

@@ -83,6 +83,7 @@ const BIG_STEP_MS = 1000;
           Arrow Up/Down nudges by 0.1 s, with Shift by 1 s.
         </p>
         <p class="help" id="lead-in-help">Lead-in is the music played before the first note of the section.</p>
+        <p class="help">On the graph, Left/Right moves the whole section by 1 s, with Shift by 5 s.</p>
       </div>
     </div>
 

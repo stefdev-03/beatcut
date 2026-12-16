@@ -41,12 +41,15 @@ const HANDLE_HEIGHT = 22;
 /** Ticks are at least this far apart, in CSS px. */
 const MIN_TICK_SPACING = 64;
 const TICK_STEPS_MS = [1, 2, 5, 10, 15, 30, 60, 120, 300].map((s) => s * 1000);
+/** Arrow keys move the whole section by this much (Shift: the big step). */
+const KEY_STEP_MS = 1000;
+const KEY_BIG_STEP_MS = 5000;
 
 /**
  * Object-density graph of the whole map with the selected section on top.
  * Drag a handle to move one edge, drag inside to move the section, drag elsewhere to draw a new
- * one, or click to start the section there. Keyboard users use the section inputs instead; both
- * share the same `section` model.
+ * one, or click to start the section there. With focus, the arrow keys move the section; exact
+ * times are typed in the section inputs. Both share the same `section` model.
  */
 @Component({
   selector: 'app-section-timeline',
@@ -55,7 +58,10 @@ const TICK_STEPS_MS = [1, 2, 5, 10, 15, 30, 60, 120, 300].map((s) => s * 1000);
       #canvas
       role="img"
       [attr.aria-label]="label()"
+      aria-keyshortcuts="ArrowLeft ArrowRight Shift+ArrowLeft Shift+ArrowRight Home End"
+      [attr.tabindex]="disabled() ? -1 : 0"
       [style.cursor]="cursor()"
+      (keydown)="onKeyDown($event)"
       (pointerdown)="onPointerDown($event)"
       (pointermove)="onPointerMove($event)"
       (pointerup)="onPointerUp($event)"
@@ -117,7 +123,10 @@ export class SectionTimelineComponent {
 
   protected readonly label = computed(() => {
     const { startMs, endMs } = this.section();
-    return `Object density across the map. Selected section ${formatTime(startMs)} to ${formatTime(endMs)}.`;
+    return (
+      `Object density across the map. Selected section ${formatTime(startMs)} to ${formatTime(endMs)}. ` +
+      'Left and Right arrow keys move the section.'
+    );
   });
 
   private readonly bins = computed(() => {
@@ -263,6 +272,40 @@ export class SectionTimelineComponent {
       border: read('--border', '#2e2e2e'),
       surface: read('--surface', '#1c1c1c'),
     };
+  }
+
+  // ---- Keyboard interaction ------------------------------------------------------------------
+
+  /**
+   * Moves the whole section, keeping its length: Left/Right by 1 s (Shift: 5 s), Home/End to the
+   * start/end of the map. Start and end are set exactly with the section inputs.
+   */
+  protected onKeyDown(event: KeyboardEvent): void {
+    if (this.disabled() || event.altKey || event.ctrlKey || event.metaKey) return;
+    const { startMs, endMs } = this.section();
+    const length = endMs - startMs;
+    const lastStart = Math.max(0, this.durationMs() - length);
+    const step = event.shiftKey ? KEY_BIG_STEP_MS : KEY_STEP_MS;
+    let start: number;
+    switch (event.key) {
+      case 'ArrowLeft':
+        start = startMs - step;
+        break;
+      case 'ArrowRight':
+        start = startMs + step;
+        break;
+      case 'Home':
+        start = 0;
+        break;
+      case 'End':
+        start = lastStart;
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    start = clamp(start, 0, lastStart);
+    this.update(start, start + length);
   }
 
   // ---- Pointer interaction -------------------------------------------------------------------
