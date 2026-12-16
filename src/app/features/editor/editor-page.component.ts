@@ -44,9 +44,6 @@ import { SectionTimelineComponent } from './section-timeline.component';
 
           <section class="panel" aria-labelledby="section-heading">
             <h2 id="section-heading">Section</h2>
-            <p class="hint">
-              Drag on the graph to pick the part you want to practise. Taller bars mean more notes.
-            </p>
             <app-section-timeline
               [startTimes]="s.startTimes"
               [durationMs]="s.timelineEndMs"
@@ -103,7 +100,6 @@ import { SectionTimelineComponent } from './section-timeline.component';
       background: var(--surface);
     }
     h2 { margin: 0 0 0.75rem; font-size: 1.0625rem; }
-    .hint { margin: -0.25rem 0 0.75rem; color: var(--text-muted); font-size: 0.875rem; }
     .inputs { display: block; margin-top: 1rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

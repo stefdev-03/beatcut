@@ -75,12 +75,16 @@ const BIG_STEP_MS = 1000;
           <p class="error">{{ error }}</p>
         }
       </div>
-    </div>
 
-    <p class="help" id="section-format">
-      Times as <code>mm:ss.mmm</code>. Arrow Up/Down nudges by 0.1 s, with Shift by 1 s.
-    </p>
-    <p class="help" id="lead-in-help">Lead-in is the music played before the first note of the section.</p>
+      <!-- Beside the boxes on wide screens, below them when there's no room. -->
+      <div class="notes">
+        <p class="help" id="section-format">
+          Times as <code>mm:ss.mmm</code>.<br />
+          Arrow Up/Down nudges by 0.1 s, with Shift by 1 s.
+        </p>
+        <p class="help" id="lead-in-help">Lead-in is the music played before the first note of the section.</p>
+      </div>
+    </div>
 
     @if (expandedNote(); as note) {
       <p class="expanded" role="status">{{ note }}</p>
@@ -88,15 +92,22 @@ const BIG_STEP_MS = 1000;
   `,
   styles: `
     .fields {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+      display: flex;
+      flex-wrap: wrap;
       gap: 0.75rem 1rem;
     }
-    .field { display: flex; flex-direction: column; gap: 0.25rem; min-width: 0; }
+    /* Fixed, compact width: fits "mm:ss.mmm" and the lead-in number with room to spare. */
+    .field { display: flex; flex-direction: column; gap: 0.25rem; width: 8.5rem; }
     label { font-weight: 700; font-size: 0.875rem; }
     input { width: 100%; font-variant-numeric: tabular-nums lining-nums; }
     .error { margin: 0; color: var(--danger); font-size: 0.8125rem; }
-    .help { margin: 0.5rem 0 0; color: var(--text-muted); font-size: 0.8125rem; }
+    .notes {
+      flex: 1 1 16rem;
+      align-self: flex-end;
+      display: flex;
+      flex-direction: column;
+    }
+    .help { margin: 0; color: var(--text-muted); font-size: 0.8125rem; line-height: 1.45; }
     .expanded { margin: 0.75rem 0 0; color: var(--gold); font-size: 0.875rem; font-weight: 600; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

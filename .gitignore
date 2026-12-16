@@ -42,3 +42,7 @@ __screenshots__/
 # System files
 .DS_Store
 Thumbs.db
+
+# Clash Display (ITF Free Font License forbids sharing it through a public repository).
+# Downloaded by scripts/fetch-font.mts before build/start.
+/public/fonts/

@@ -40,9 +40,9 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       min-height: 3.5rem;
     }
     .brand {
-      font-weight: 800;
+      font-family: 'Clash Display', 'Raleway Variable', sans-serif;
+      font-weight: 700;
       font-size: 1.25rem;
-      letter-spacing: -0.02em;
       color: var(--text);
       text-decoration: none;
       display: inline-flex;

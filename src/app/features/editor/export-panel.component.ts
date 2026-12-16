@@ -45,22 +45,27 @@ const STAGE_TEXT: Record<ExportStage, string> = {
 
     <details class="advanced">
       <summary>Audio offset</summary>
-      <label for="audio-offset">Offset (ms)</label>
-      <input
-        #offset
-        id="audio-offset"
-        type="number"
-        step="1"
-        [min]="-maxOffsetMs()"
-        [max]="maxOffsetMs()"
-        [value]="offsetMs()"
-        aria-describedby="audio-offset-help"
-        (change)="commitOffset(offset)"
-      />
-      <p id="audio-offset-help" class="help">
-        Only change this if notes feel early or late in game. Positive values make the notes come
-        later relative to the music. Remembered for every map.
-      </p>
+      <!-- Help sits beside the box on wide screens, below it when there's no room. -->
+      <div class="offset-row">
+        <div class="offset-field">
+          <label for="audio-offset">Offset (ms)</label>
+          <input
+            #offset
+            id="audio-offset"
+            type="number"
+            step="1"
+            [min]="-maxOffsetMs()"
+            [max]="maxOffsetMs()"
+            [value]="offsetMs()"
+            aria-describedby="audio-offset-help"
+            (change)="commitOffset(offset)"
+          />
+        </div>
+        <p id="audio-offset-help" class="help">
+          Only change this if notes feel early or late in game. Positive values make the notes come
+          later relative to the music. Remembered for every map.
+        </p>
+      </div>
     </details>
 
     <div class="actions">
@@ -97,7 +102,8 @@ const STAGE_TEXT: Record<ExportStage, string> = {
     .advanced[open] summary { margin-bottom: 0.5rem; }
     .advanced label { display: block; font-weight: 700; font-size: 0.875rem; margin-bottom: 0.25rem; }
     .advanced input { width: 8rem; }
-    .help { margin: 0.375rem 0 0; color: var(--text-muted); font-size: 0.8125rem; max-width: 36rem; }
+    .offset-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
+    .help { flex: 1 1 16rem; margin: 0; color: var(--text-muted); font-size: 0.8125rem; line-height: 1.45; max-width: 36rem; }
     .export {
       position: relative;
       overflow: hidden;

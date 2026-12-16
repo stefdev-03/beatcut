@@ -3,7 +3,10 @@
   "version": "0.0.0",
   "scripts": {
     "ng": "ng",
+    "fetch-font": "node scripts/fetch-font.mts",
+    "prestart": "npm run fetch-font",
     "start": "ng serve",
+    "prebuild": "npm run fetch-font",
     "build": "ng build",
     "watch": "ng build --watch --configuration development",
     "test": "ng test"

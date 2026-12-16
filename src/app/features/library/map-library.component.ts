@@ -3,24 +3,30 @@ import { DatePipe } from '@angular/common';
 import { Router } from '@angular/router';
 import { LibraryDifficulty, LibraryMap } from '../../data/library-entry';
 import { TrianglesComponent } from '../../shared/triangles.component';
-import { DifficultyRingComponent } from './difficulty-ring.component';
+import { DifficultySelectComponent } from './difficulty-select.component';
 
 /**
- * Imported sets, each as a ring of its osu!standard difficulties plus a Continue button that opens
- * the chosen one in the editor. Deleting asks for confirmation inline.
+ * Imported sets: title and artist, a drop-down of the set's osu!standard difficulties (first one
+ * chosen by default) and a Continue button that opens the chosen one in the editor. Deleting asks for confirmation inline.
  */
 @Component({
   selector: 'app-map-library',
-  imports: [DatePipe, DifficultyRingComponent, TrianglesComponent],
+  imports: [DatePipe, DifficultySelectComponent, TrianglesComponent],
   template: `
     <ul class="sets">
       @for (map of maps(); track map.id) {
         <li class="set">
-          <app-difficulty-ring
-            [map]="map"
-            [selectedId]="selectedFor(map)"
-            (selectedIdChange)="select(map.id, $event)"
-          />
+          <div class="main">
+            <hgroup class="song">
+              <h2 class="title">{{ map.title }}</h2>
+              <p class="artist">{{ map.artist }}</p>
+            </hgroup>
+            <app-difficulty-select
+              [map]="map"
+              [selectedId]="selectedFor(map)"
+              (selectedIdChange)="select(map.id, $event)"
+            />
+          </div>
 
           <div class="side">
             <dl class="meta">
@@ -89,11 +95,22 @@ import { DifficultyRingComponent } from './difficulty-ring.component';
     .set {
       display: flex;
       flex-wrap: wrap;
-      align-items: center;
-      justify-content: center;
+      align-items: flex-start;
+      justify-content: space-between;
       gap: 1.5rem 2.5rem;
       padding: 1.5rem 0;
     }
+    .main { display: flex; flex-direction: column; gap: 1rem; flex: 1 1 18rem; min-width: 0; }
+    .song { margin: 0; min-width: 0; }
+    .title {
+      margin: 0;
+      font-size: clamp(1.35rem, 4vw, 1.9rem);
+      font-weight: 800;
+      line-height: 1.15;
+      letter-spacing: 0.01em;
+      overflow-wrap: anywhere;
+    }
+    .artist { margin: 0.15rem 0 0; font-size: 1.05rem; font-weight: 600; color: var(--text-muted); overflow-wrap: anywhere; }
     .set + .set { border-top: 1px solid var(--border); }
     .side {
       display: flex;
@@ -140,9 +157,9 @@ export class MapLibraryComponent {
   private readonly selections = signal<Readonly<Record<string, string>>>({});
   private readonly router = inject(Router);
 
-  /** The chosen difficulty of a set; a set with one difficulty has it chosen already. */
+  /** The chosen difficulty of a set; the first difficulty until the user picks another. */
   protected selectedFor(map: LibraryMap): string | null {
-    return this.selections()[map.id] ?? (map.difficulties.length === 1 ? map.difficulties[0].difficultyId : null);
+    return this.selections()[map.id] ?? map.difficulties[0]?.difficultyId ?? null;
   }
 
   protected selectedDifficulty(map: LibraryMap): LibraryDifficulty | null {

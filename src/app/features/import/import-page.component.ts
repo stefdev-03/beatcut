@@ -18,7 +18,7 @@ import { DropZoneStatus, FileDropZoneComponent } from './file-drop-zone.componen
       (filesSelected)="import($event)"
     />
     <p class="intro">
-      Turn the hardest part of a map into its own short practice map. Start by adding an osu! beatmap set.
+      Turn the hardest part of a map into its own short practice map.
     </p>
 
     @if (importedMaps().length > 0) {

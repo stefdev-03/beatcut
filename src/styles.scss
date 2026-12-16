@@ -1,4 +1,13 @@
 /* Global styles: theme tokens, base elements, buttons, focus. */
+
+/* Clash Display Bold (Indian Type Foundry, ITF Free Font License), self-hosted; used for the header brand. */
+@font-face {
+  font-family: 'Clash Display';
+  src: url('/fonts/ClashDisplay-Bold.woff2') format('woff2');
+  font-weight: 700;
+  font-style: normal;
+  font-display: swap;
+}
 :root {
   color-scheme: dark;
   --bg: #121212;
