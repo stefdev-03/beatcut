@@ -27,7 +27,7 @@ export type DropZoneStatus = 'idle' | 'busy' | 'success' | 'error';
       <p class="status" [class]="status()" role="status">{{ message() }}</p>
       <p class="lead">Drop <strong>.osz</strong> files here</p>
       <p class="or">or</p>
-      <button type="button" class="primary choose" [disabled]="disabled()" (click)="picker.click()">
+      <button type="button" class="triangle-button choose" [disabled]="disabled()" (click)="picker.click()">
         <app-triangles [count]="16" [seed]="7" />
         <span class="label">Choose files</span>
       </button>
@@ -49,7 +49,7 @@ export type DropZoneStatus = 'idle' | 'busy' | 'success' | 'error';
       align-items: center;
       gap: 0.5rem;
       padding: 2.5rem 1.5rem;
-      border: 2px dashed var(--border-strong);
+      border: 2px dashed var(--border);
       border-radius: var(--radius);
       background: var(--surface);
       text-align: center;
@@ -74,34 +74,14 @@ export type DropZoneStatus = 'idle' | 'busy' | 'success' | 'error';
     @keyframes pulse { to { opacity: 0.35; } }
     @media (prefers-reduced-motion: reduce) { .art.busy { animation: none; opacity: 0.6; } }
     p { margin: 0; }
-    .status { max-width: 32rem; font-size: 0.875rem; font-weight: 600; color: var(--text-muted); overflow-wrap: anywhere; }
+    .status { max-width: 32rem; font-size: 0.875rem; font-weight: 600; overflow-wrap: anywhere; }
     .status:empty { display: none; }
     .status.success { color: var(--success); }
     .status.error { color: var(--danger); }
     .status + .lead { margin-top: 0.5rem; }
     .lead { font-size: 1.125rem; }
-    .or { color: var(--text-muted); font-size: 0.875rem; }
-    .choose {
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
-      min-width: 12rem;
-      min-height: 3rem;
-      padding: 0.5rem 1.75rem;
-      font-size: 1.0625rem;
-      /* Deeper pink than the accent so the white label keeps enough contrast. */
-      --triangles-color: #c4246b;
-      border-color: #c4246b;
-      background: #c4246b;
-    }
-    .choose:hover:not(:disabled) {
-      border-color: #fff;
-      background: #c4246b;
-    }
-    .choose .label {
-      position: relative;
-      color: #fff;
-    }
+    .or { font-size: 0.875rem; }
+    .choose { min-width: 12rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

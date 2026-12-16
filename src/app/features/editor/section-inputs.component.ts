@@ -79,11 +79,11 @@ const BIG_STEP_MS = 1000;
       <!-- Beside the boxes on wide screens, below them when there's no room. -->
       <div class="notes">
         <p class="help" id="section-format">
-          Times as <code>mm:ss.mmm</code>.<br />
-          Arrow Up/Down nudges by 0.1 s, with Shift by 1 s.
+          Times as <code><strong>mm:ss.mmm</strong></code>.<br />
+          <strong>Arrow Up/Down</strong> nudges by 0.1 s, with <strong>Shift</strong> by 1 s.
         </p>
-        <p class="help" id="lead-in-help">Lead-in is the music played before the first note of the section.</p>
-        <p class="help">On the graph, Left/Right moves the whole section by 1 s, with Shift by 5 s.</p>
+        <p class="help" id="lead-in-help"><strong>Lead-in</strong> is the music played before the first note of the section.</p>
+        <p class="help"><strong>Left/Right</strong> on the graph moves the section by 1&nbsp;s, with <strong>Shift</strong> by 5&nbsp;s.</p>
       </div>
     </div>
 
@@ -108,7 +108,7 @@ const BIG_STEP_MS = 1000;
       display: flex;
       flex-direction: column;
     }
-    .help { margin: 0; color: var(--text-muted); font-size: 0.8125rem; line-height: 1.45; }
+    .help { margin: 0; font-size: 0.8125rem; line-height: 1.45; }
     .expanded { margin: 0.75rem 0 0; color: var(--gold); font-size: 0.875rem; font-weight: 600; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

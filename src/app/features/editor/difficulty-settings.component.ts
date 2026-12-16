@@ -53,7 +53,7 @@ const ROWS: readonly SettingRow[] = [
           />
           <span class="original" [attr.aria-hidden]="settings()[row.key] === original()[row.key]">
             @if (settings()[row.key] !== original()[row.key]) {
-              was {{ original()[row.key] }}
+              was <strong>{{ original()[row.key] }}</strong>
             }
           </span>
         </div>
@@ -71,11 +71,11 @@ const ROWS: readonly SettingRow[] = [
     }
     .name { display: flex; gap: 0.5rem; align-items: baseline; }
     .name strong { width: 1.75rem; }
-    .name span { color: var(--text-muted); font-size: 0.875rem; }
+    .name span { font-size: 0.875rem; }
     .changed .name strong, .changed .number { color: var(--gold); }
     input[type='range'] { width: 100%; accent-color: var(--accent); }
     .number { width: 100%; font-variant-numeric: tabular-nums lining-nums; }
-    .original { color: var(--text-muted); font-size: 0.8125rem; white-space: nowrap; }
+    .original { font-size: 0.8125rem; white-space: nowrap; }
     @media (max-width: 40rem) {
       .row { grid-template-columns: 1fr 4.75rem; }
       .name { grid-column: 1 / -1; }

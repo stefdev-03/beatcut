@@ -1,5 +1,5 @@
-import { buildPracticeOsz } from '../core/osz/write-osz';
-import type { ExportWorkerRequest, ExportWorkerResponse } from './export.client';
+import { buildPracticeOsz, ExportJob } from '../core/osz/write-osz';
+import type { ExportWorkerResponse } from './export.client';
 
 /*
  * Export worker: WAV encoding and zipping, off the main thread.
@@ -11,12 +11,11 @@ function send(message: ExportWorkerResponse, transfer: Transferable[] = []): voi
   postMessage(message, { transfer });
 }
 
-addEventListener('message', (event: MessageEvent<ExportWorkerRequest>) => {
-  const { id, job } = event.data;
+addEventListener('message', (event: MessageEvent<ExportJob>) => {
   try {
-    const bytes = buildPracticeOsz(job, (stage) => send({ id, type: 'progress', stage }));
-    send({ id, type: 'done', bytes }, [bytes.buffer]);
+    const bytes = buildPracticeOsz(event.data, (stage) => send({ type: 'progress', stage }));
+    send({ type: 'done', bytes }, [bytes.buffer]);
   } catch (error) {
-    send({ id, type: 'error', message: error instanceof Error ? error.message : String(error) });
+    send({ type: 'error', message: error instanceof Error ? error.message : String(error) });
   }
 });

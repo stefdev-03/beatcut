@@ -17,8 +17,6 @@ import {
 } from './shift-times';
 
 export type { Section } from './expand-section';
-export { CutError, DEFAULT_LEAD_IN_MS, DEFAULT_TAIL_MS } from './plan-section';
-export type { CutErrorCode } from './plan-section';
 export const PRACTICE_AUDIO_FILENAME = 'practice.wav';
 export const PRACTICE_TAG = 'practice';
 /** Cut maps are always written in this .osu format version. */
@@ -35,8 +33,6 @@ export interface CutOptions {
   songLengthMs?: number;
   /** AR / CS / OD / HP to apply. Missing values keep the original. */
   settings?: Partial<DifficultySettings>;
-  /** Audio file name written into the new map. Default "practice.wav". */
-  audioFilename?: string;
 }
 
 export interface CutResult {
@@ -117,7 +113,7 @@ export function cutBeatmap(
   if (!beatmap.metadata.tags.some((tag) => tag.toLowerCase() === PRACTICE_TAG)) {
     beatmap.metadata.tags = [...beatmap.metadata.tags, PRACTICE_TAG];
   }
-  beatmap.general.audioFilename = options.audioFilename ?? PRACTICE_AUDIO_FILENAME;
+  beatmap.general.audioFilename = PRACTICE_AUDIO_FILENAME;
 
   return {
     beatmap,

@@ -30,14 +30,12 @@ export class LibraryService {
   private readonly storage = inject(LIBRARY_STORAGE);
 
   private readonly mapsState = signal<LibraryMap[]>([]);
-  private readonly loadingState = signal(false);
   private readonly errorState = signal<string | null>(null);
   private readonly loadedState = signal(false);
   private loadPromise: Promise<void> | null = null;
 
   /** Imported sets, newest first. */
   readonly maps = this.mapsState.asReadonly();
-  readonly loading = this.loadingState.asReadonly();
   /** Message of the last failed library read, or null. */
   readonly error = this.errorState.asReadonly();
   /** True once the library has been read at least once. */
@@ -110,7 +108,6 @@ export class LibraryService {
   }
 
   private async readAll(): Promise<void> {
-    this.loadingState.set(true);
     this.errorState.set(null);
     try {
       const maps = await this.storage.list();
@@ -120,8 +117,6 @@ export class LibraryService {
     } catch (error) {
       this.errorState.set(errorMessage(error));
       this.loadPromise = null; // allow a retry
-    } finally {
-      this.loadingState.set(false);
     }
   }
 

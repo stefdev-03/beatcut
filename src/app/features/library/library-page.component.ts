@@ -2,11 +2,12 @@ import { ChangeDetectionStrategy, Component, inject, OnInit, signal } from '@ang
 import { RouterLink } from '@angular/router';
 import { LibraryService } from '../../data/library.service';
 import { StatusMessageComponent } from '../../shared/status-message.component';
+import { TrianglesComponent } from '../../shared/triangles.component';
 import { MapLibraryComponent } from './map-library.component';
 
 @Component({
   selector: 'app-library-page',
-  imports: [RouterLink, MapLibraryComponent, StatusMessageComponent],
+  imports: [RouterLink, MapLibraryComponent, StatusMessageComponent, TrianglesComponent],
   template: `
     <div class="page-head">
       <!-- Not shown, but keeps a page heading for screen readers. -->
@@ -16,8 +17,11 @@ import { MapLibraryComponent } from './map-library.component';
           {{ library.maps().length }} {{ library.maps().length === 1 ? 'set' : 'sets' }},
           {{ library.difficultyCount() }} {{ library.difficultyCount() === 1 ? 'difficulty' : 'difficulties' }}
         </p>
+        <a routerLink="/" class="button triangle-button purple import-more">
+          <app-triangles shape="circle" [count]="16" [seed]="10" />
+          <span class="label">Import more</span>
+        </a>
       }
-      <a routerLink="/" class="button import-more">Import more</a>
     </div>
 
     @if (library.error(); as error) {
@@ -28,10 +32,14 @@ import { MapLibraryComponent } from './map-library.component';
     } @else if (!library.loaded()) {
       <app-status-message kind="loading" title="Loading your library…" />
     } @else if (library.maps().length === 0) {
-      <app-status-message kind="empty" title="Your library is empty">
-        <p>Import an .osz beatmap set to start making practice maps.</p>
-        <p><a routerLink="/">Go to Import</a></p>
-      </app-status-message>
+      <div class="empty">
+        <h2>Your library is empty</h2>
+        <p>Import an <strong>.osz</strong> beatmap set to start making practice maps.</p>
+        <a routerLink="/" class="button triangle-button purple">
+          <app-triangles shape="circle" [count]="16" [seed]="10" />
+          <span class="label">Import maps</span>
+        </a>
+      </div>
     } @else {
       @if (deleteError(); as message) {
         <app-status-message kind="error" title="Couldn't delete the set" class="spaced">
@@ -45,16 +53,18 @@ import { MapLibraryComponent } from './map-library.component';
     .page-head { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; margin-bottom: 1rem; }
     .count { margin: 0; color: var(--text); font-weight: 700; }
     .import-more { margin-left: auto; }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
     .spaced { display: block; margin-bottom: 1rem; }
+    .empty {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 0.5rem;
+      padding: 2rem 1rem;
+      color: var(--text);
+      text-align: center;
+    }
+    .empty h2 { margin: 0; font-size: 1.25rem; }
+    .empty p { margin: 0 0 0.75rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })

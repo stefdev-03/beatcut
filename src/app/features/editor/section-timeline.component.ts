@@ -237,7 +237,8 @@ export class SectionTimelineComponent {
     ctx.fillStyle = disabled ? colors.muted : colors.text;
     for (const px of [selFrom, selTo]) {
       ctx.fillRect(Math.round(px) - 1, 0, 2, graphBottom);
-      roundRect(ctx, px - HANDLE_WIDTH / 2, (graphBottom - HANDLE_HEIGHT) / 2, HANDLE_WIDTH, HANDLE_HEIGHT, 3);
+      ctx.beginPath();
+      ctx.roundRect(px - HANDLE_WIDTH / 2, (graphBottom - HANDLE_HEIGHT) / 2, HANDLE_WIDTH, HANDLE_HEIGHT, 3);
       ctx.fill();
     }
     ctx.fillStyle = colors.surface;
@@ -251,7 +252,8 @@ export class SectionTimelineComponent {
     const step = TICK_STEPS_MS.find((s) => (s / duration) * width >= MIN_TICK_SPACING) ?? TICK_STEPS_MS.at(-1)!;
     ctx.font = `600 11px ${getComputedStyle(this.host.nativeElement).fontFamily}`;
     ctx.textBaseline = 'middle';
-    ctx.fillStyle = colors.muted;
+    // Tick marks and time labels in white, like the rest of the editor's text.
+    ctx.fillStyle = colors.text;
     for (let t = 0; t <= duration; t += step) {
       const px = Math.round(x(t)) + 0.5;
       ctx.fillRect(px - 0.5, graphBottom, 1, 4);
@@ -421,9 +423,4 @@ export class SectionTimelineComponent {
 
 function clamp(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
-}
-
-function roundRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.roundRect(x, y, w, h, r);
 }

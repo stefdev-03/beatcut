@@ -1,9 +1,9 @@
 import { ChangeDetectionStrategy, Component, computed, input } from '@angular/core';
 
-export type StatusKind = 'loading' | 'empty' | 'error' | 'success' | 'info';
+export type StatusKind = 'loading' | 'error';
 
 /**
- * A loading / empty / error / success message. Errors are announced immediately (`role="alert"`),
+ * A loading / error message. Errors are announced immediately (`role="alert"`),
  * everything else politely (`role="status"`). Extra content (details, actions) is projected.
  */
 @Component({
@@ -14,9 +14,6 @@ export type StatusKind = 'loading' | 'empty' | 'error' | 'success' | 'info';
         @switch (kind()) {
           @case ('loading') { <span class="spinner"></span> }
           @case ('error') { ! }
-          @case ('success') { ✓ }
-          @case ('empty') { ○ }
-          @default { i }
         }
       </span>
       <div class="body">
@@ -36,8 +33,6 @@ export type StatusKind = 'loading' | 'empty' | 'error' | 'success' | 'info';
       background: var(--surface);
     }
     .error { border-color: var(--danger); background: var(--danger-bg); }
-    .success { border-color: var(--success); background: var(--success-bg); }
-    .empty { border-style: dashed; }
     .icon {
       flex: none;
       display: grid;
@@ -50,7 +45,6 @@ export type StatusKind = 'loading' | 'empty' | 'error' | 'success' | 'info';
       background: var(--surface-2);
     }
     .error .icon { background: var(--danger); color: #fff; }
-    .success .icon { background: var(--success); color: #0b1a10; }
     .body { min-width: 0; }
     .title { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
     .body ::ng-deep p:not(.title) { margin: 0.25rem 0 0; color: var(--text-muted); }
@@ -68,7 +62,7 @@ export type StatusKind = 'loading' | 'empty' | 'error' | 'success' | 'info';
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class StatusMessageComponent {
-  readonly kind = input<StatusKind>('info');
+  readonly kind = input.required<StatusKind>();
   readonly title = input.required<string>();
 
   protected readonly role = computed(() => (this.kind() === 'error' ? 'alert' : 'status'));

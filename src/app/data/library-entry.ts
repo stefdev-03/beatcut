@@ -32,7 +32,6 @@ export interface LibraryMap {
   title: string;
   artist: string;
   creator: string;
-  beatmapSetId: number;
   /** osu!standard difficulties, easiest (lowest star rating) first. */
   difficulties: LibraryDifficulty[];
   /** Copy of `difficulties[].difficultyId`, indexed so the editor can find a difficulty quickly. */
@@ -72,7 +71,6 @@ export function createLibraryEntry(input: LibraryEntryInput): LibraryMap {
     title: first.title,
     artist: first.artist,
     creator: first.creator,
-    beatmapSetId: first.beatmapSetId,
     difficulties,
     difficultyIds: difficulties.map((d) => d.difficultyId),
     skipped: contents.skipped.map((s) => ({ ...s })),

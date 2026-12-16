@@ -30,8 +30,6 @@ export interface DifficultySummary {
   creator: string;
   /** Difficulty name. */
   version: string;
-  beatmapId: number;
-  beatmapSetId: number;
   objectCount: number;
   /** osu!standard star rating without mods (two decimals), or null if it could not be calculated. */
   starRating: number | null;
@@ -164,8 +162,6 @@ function summarize(fileName: string, beatmap: Beatmap, files: OszFiles): Difficu
     artist: metadata.artist,
     creator: metadata.creator,
     version: metadata.version,
-    beatmapId: metadata.beatmapId,
-    beatmapSetId: metadata.beatmapSetId,
     objectCount: beatmap.hitObjects.length,
     starRating: calculateStarRating(beatmap),
     lengthMs: lastObjectEndTime(beatmap),

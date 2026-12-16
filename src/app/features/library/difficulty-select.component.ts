@@ -15,9 +15,6 @@ import { LibraryDifficulty, LibraryMap } from '../../data/library-entry';
 /** Rows visible in the open list before it scrolls. */
 const VISIBLE_ROWS = 4;
 
-/** Height kept free for the fixed disclaimer line at the bottom of the window. */
-const FOOTER_ALLOWANCE_PX = 32;
-
 /**
  * Drop-down list of a set's difficulties (a select-only combobox). The open list shows up to
  * four difficulties and scrolls for the rest. Keyboard: arrows, Home/End, Enter/Space, Escape.
@@ -115,7 +112,7 @@ const FOOTER_ALLOWANCE_PX = 32;
       max-width: 100%;
       min-height: 2.75rem;
       padding: 0.5rem 0.85rem;
-      border: 1px solid var(--border-strong);
+      border: 1px solid var(--border);
       border-radius: var(--radius);
       background: rgb(28 28 28 / 0.45); /* see-through: the set background shows behind it */
       color: var(--text);
@@ -330,9 +327,7 @@ export class DifficultySelectComponent {
     const rows = Math.min(VISIBLE_ROWS, this.map().difficulties.length);
     const listPx = rows * 2.5 * rem + 2;
     const pageBottom = document.documentElement.scrollHeight - window.scrollY;
-    // The fixed disclaimer line at the bottom of the window would cover the last row.
-    const windowBottom = window.innerHeight - FOOTER_ALLOWANCE_PX;
-    const below = Math.min(pageBottom, Math.max(windowBottom, box.bottom)) - box.bottom;
+    const below = Math.min(pageBottom, Math.max(window.innerHeight, box.bottom)) - box.bottom;
     const above = box.top;
     return listPx > below && above > below;
   }

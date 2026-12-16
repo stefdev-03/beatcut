@@ -18,7 +18,7 @@ import { DropZoneStatus, FileDropZoneComponent } from './file-drop-zone.componen
       (filesSelected)="import($event)"
     />
     <p class="intro">
-      Turn the hardest part of a map into its own short practice map.
+      Turn the <strong>hardest part</strong> of a map into its own <strong>short practice map</strong>.
     </p>
 
     @if (importedMaps().length > 0) {
@@ -26,16 +26,7 @@ import { DropZoneStatus, FileDropZoneComponent } from './file-drop-zone.componen
     }
   `,
   styles: `
-    .intro { margin: 0.75rem 0 0; color: var(--text-muted); text-align: center; }
-    .sr-only {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      margin: 0;
-      overflow: hidden;
-      clip-path: inset(50%);
-      white-space: nowrap;
-    }
+    .intro { margin: 0.75rem 0 0; text-align: center; }
     .imported { display: block; margin-top: 1rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

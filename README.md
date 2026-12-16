@@ -1,59 +1,33 @@
-# Beatcut
+# beat!cut
 
-This project was generated using [Angular CLI](https://github.com/angular/angular-cli) version 22.3.1.
+A browser-only web app that turns one hard part of an osu! beatmap into its own short practice map.
 
-## Development server
+1. Drop in an `.osz` file (or pick one with the file button).
+2. Choose an osu!standard difficulty and select a section on the timeline.
+3. Optionally change AR / CS / OD / HP and the lead-in before the section.
+4. Download a new `.osz` with just that section and its audio. It imports into osu! as a separate
+   map, so the original is never overwritten.
 
-To start a local development server, run:
+Everything runs on your device: there is no server, account or upload. Imported maps are kept in
+the browser's IndexedDB.
 
-```bash
-ng serve
-```
+Built with Angular and TypeScript, [osu-parsers](https://www.npmjs.com/package/osu-parsers) for
+reading and writing `.osu` files, [fflate](https://www.npmjs.com/package/fflate) for the `.osz`
+archives and the Web Audio API for cutting the song.
 
-Once the server is running, open your browser and navigate to `http://localhost:4200/`. The application will automatically reload whenever you modify any of the source files.
+## Development
 
-## Code scaffolding
-
-Angular CLI includes powerful code scaffolding tools. To generate a new component, run:
-
-```bash
-ng generate component component-name
-```
-
-For a complete list of available schematics (such as `components`, `directives`, or `pipes`), run:
+Requires Node 24 or newer.
 
 ```bash
-ng generate --help
+npm install
+npm start          # dev server at http://localhost:4200/
+npm test           # unit tests (Vitest)
+npm run build      # production build in dist/
 ```
 
-## Building
+`npm start` and `npm run build` first download the Clash Display font used by the header (see
+`scripts/fetch-font.mts`). Its licence does not allow sharing it in a public repository, so it is
+not committed. If the download fails, the header falls back to Raleway.
 
-To build the project run:
-
-```bash
-ng build
-```
-
-This will compile your project and store the build artifacts in the `dist/` directory. By default, the production build optimizes your application for performance and speed.
-
-## Running unit tests
-
-To execute unit tests with the [Vitest](https://vitest.dev/) test runner, use the following command:
-
-```bash
-ng test
-```
-
-## Running end-to-end tests
-
-For end-to-end (e2e) testing, run:
-
-```bash
-ng e2e
-```
-
-Angular CLI does not come with an end-to-end testing framework by default. You can choose one that suits your needs.
-
-## Additional Resources
-
-For more information on using the Angular CLI, including detailed command references, visit the [Angular CLI Overview and Command Reference](https://angular.dev/tools/cli) page.
+Not affiliated with or endorsed by ppy Pty Ltd.

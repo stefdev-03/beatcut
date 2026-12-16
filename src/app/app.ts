@@ -57,12 +57,11 @@ import { filter, skip } from 'rxjs';
     nav a {
       padding: 0.5rem 0.75rem;
       border-radius: var(--radius-button);
-      color: var(--text-muted);
+      color: var(--text);
       text-decoration: none;
       font-weight: 600;
     }
-    nav a:hover { color: var(--text); }
-    nav a.active { color: var(--text); background: var(--surface-2); }
+    nav a:hover, nav a.active { background: var(--surface-2); }
     :host {
       display: flex;
       flex-direction: column;
@@ -71,18 +70,13 @@ import { filter, skip } from 'rxjs';
     main { flex: 1; width: 100%; padding-top: 1.5rem; padding-bottom: 3rem; }
     /* Focused by code after navigation (see below); no ring around the whole page. */
     main:focus { outline: none; }
-    /* Always on screen, pinned to the bottom of the window. */
+    /* Last thing on the page: only seen after scrolling all the way down. */
     .disclaimer {
-      position: fixed;
-      inset: auto 0 0;
       margin: 0;
-      padding: 0.375rem 1rem;
+      padding: 0 1rem 0.75rem;
       color: var(--text-muted);
       font-size: 0.75rem;
       text-align: center;
-      /* Same colour as the page, so content scrolling underneath never shows through the text. */
-      background: var(--bg);
-      pointer-events: none;
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

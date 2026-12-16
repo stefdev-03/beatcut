@@ -10,7 +10,7 @@ import { BeatmapEncoder } from 'osu-parsers';
 import { activeGreenPoint, activeRedPoint } from './timing';
 
 /**
- * Encodes a beatmap back into `.osu` text with osu-parsers, with two fixes:
+ * Encodes a beatmap back into `.osu` text with osu-parsers, with four fixes:
  *
  * 1. The [TimingPoints] section is written by `encodeTimingPoints` below. osu-parsers 4.1.7
  *    keeps the "last SV / kiai / sample" state of its timing point encoder in static fields

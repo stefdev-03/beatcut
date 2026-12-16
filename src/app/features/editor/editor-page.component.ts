@@ -37,9 +37,17 @@ import { SectionTimelineComponent } from './section-timeline.component';
       }
       @case ('ready') {
         @if (store.session(); as s) {
-          <header class="head">
-            <h1>{{ s.difficulty.version }}</h1>
-            <p class="muted">Mapped by {{ s.map.creator }}</p>
+          <header class="head" [class.has-bg]="backgroundUrl()">
+            @if (backgroundUrl(); as url) {
+              <img class="bg" [src]="url" alt="" aria-hidden="true" />
+            }
+            <h1>
+              {{ s.difficulty.version }}
+              @if (stars(); as rating) {
+                <span class="stars">({{ rating }}★)</span>
+              }
+            </h1>
+            <p class="mapper">Mapped by <strong>{{ s.map.creator }}</strong></p>
           </header>
 
           <section class="panel" aria-labelledby="section-heading">
@@ -90,9 +98,31 @@ import { SectionTimelineComponent } from './section-timeline.component';
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 1rem; }
-    .head { margin-bottom: 0.25rem; }
+    /* A card like the library's, with the set's background art behind it at 40% opacity. */
+    .head {
+      position: relative;
+      z-index: 0;
+      padding: 1.25rem 1.5rem;
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      background: var(--surface);
+    }
+    /* A soft shadow keeps the text readable on bright or busy images. */
+    .head.has-bg { background: var(--bg); text-shadow: 0 1px 3px rgb(0 0 0 / 0.9), 0 0 8px rgb(0 0 0 / 0.6); }
+    .bg {
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      border-radius: inherit;
+      opacity: 0.4;
+      pointer-events: none;
+    }
     h1 { margin: 0 0 0.25rem; font-size: 1.375rem; overflow-wrap: anywhere; }
-    .muted { margin: 0; color: var(--text-muted); }
+    .stars { color: var(--gold); font-weight: 600; white-space: nowrap; }
+    .mapper { margin: 0; }
     .panel {
       padding: 1rem;
       border: 1px solid var(--border);
@@ -134,10 +164,28 @@ export class EditorPageComponent {
     return state.status === 'error' ? state.message : '';
   });
 
+  /** Star rating with two decimals, or null when the difficulty has none. */
+  protected readonly stars = computed(() => {
+    const rating = this.store.session()?.difficulty.starRating;
+    return rating != null ? rating.toFixed(2) : null;
+  });
+  /** Object URL of the set's background thumbnail, revoked when the set changes or the page closes. */
+  protected readonly backgroundUrl = signal<string | null>(null);
+
   constructor() {
     effect(() => {
       const id = this.difficultyId();
       untracked(() => void this.store.load(id));
+    });
+    effect((onCleanup) => {
+      const background = this.store.session()?.map.background;
+      if (!background) {
+        this.backgroundUrl.set(null);
+        return;
+      }
+      const url = URL.createObjectURL(background);
+      this.backgroundUrl.set(url);
+      onCleanup(() => URL.revokeObjectURL(url));
     });
   }
 }

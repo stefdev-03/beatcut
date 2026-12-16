@@ -5,15 +5,11 @@ import { buildPracticeOsz, createExportJob, ExportJob, ExportStage } from '../co
 
 export type { ExportStage } from '../core/osz/write-osz';
 
-export interface ExportWorkerRequest {
-  id: number;
-  job: ExportJob;
-}
-
+/** Each export gets its own worker, so messages need no request ID. */
 export type ExportWorkerResponse =
-  | { id: number; type: 'progress'; stage: ExportStage }
-  | { id: number; type: 'done'; bytes: Uint8Array }
-  | { id: number; type: 'error'; message: string };
+  | { type: 'progress'; stage: ExportStage }
+  | { type: 'done'; bytes: Uint8Array }
+  | { type: 'error'; message: string };
 
 export type ExportProgressStage = 'slicing-audio' | ExportStage;
 
@@ -31,8 +27,6 @@ export class ExportError extends Error {
 
 export const OSZ_MIME_TYPE = 'application/x-osu-beatmap-archive';
 
-let nextId = 1;
-
 /**
  * Runs an export job in a Web Worker: encodes the WAV and zips the .osz.
  * The job's audio buffers are transferred (they are unusable here afterwards).
@@ -48,14 +42,10 @@ export function runExportJob(
 
   return new Promise<ExportedOsz>((resolve, reject) => {
     const worker = new Worker(new URL('./export.worker', import.meta.url), { type: 'module' });
-    const id = nextId++;
     const finish = () => worker.terminate();
 
     worker.addEventListener('message', (event: MessageEvent<ExportWorkerResponse>) => {
       const message = event.data;
-      if (message.id !== id) {
-        return;
-      }
       switch (message.type) {
         case 'progress':
           onProgress(message.stage);
@@ -75,8 +65,7 @@ export function runExportJob(
       reject(new ExportError(event.message || 'The export worker failed.'));
     });
 
-    const request: ExportWorkerRequest = { id, job };
-    worker.postMessage(request, job.audio.channels.map((channel) => channel.buffer));
+    worker.postMessage(job, job.audio.channels.map((channel) => channel.buffer));
   });
 }
 

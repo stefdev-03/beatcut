@@ -13,8 +13,10 @@ interface Triangle {
 
 const SHADES = 4;
 
+export type PatternShape = 'triangle' | 'circle';
+
 /**
- * Static background of equilateral triangles, in the style of osu!'s buttons.
+ * Static background of equilateral triangles (or circles), in the style of osu!'s buttons.
  * Place it as the first child of a `position: relative; overflow: hidden` element; it fills it.
  * Colours are shades of `--triangles-color` (defaults to the accent). Purely decorative.
  */
@@ -24,12 +26,12 @@ const SHADES = 4;
   template: `
     @for (t of triangles(); track $index) {
       <span
-        class="triangle"
-        [class]="'shade-' + t.shade"
+        class="shape"
+        [class]="shape() + ' shade-' + t.shade"
         [style.left.%]="t.left"
         [style.top.%]="t.top"
         [style.width.px]="t.size"
-        [style.height.px]="t.size * 0.866"
+        [style.height.px]="shape() === 'circle' ? t.size : t.size * 0.866"
       ></span>
     }
   `,
@@ -40,10 +42,9 @@ const SHADES = 4;
       overflow: hidden;
       pointer-events: none;
     }
-    .triangle {
-      position: absolute;
-      clip-path: polygon(50% 0, 100% 100%, 0 100%);
-    }
+    .shape { position: absolute; }
+    .triangle { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .circle { border-radius: 50%; }
     .shade-0 { background: color-mix(in srgb, var(--triangles-color, var(--accent)) 80%, white); }
     .shade-1 { background: color-mix(in srgb, var(--triangles-color, var(--accent)) 90%, white); }
     .shade-2 { background: color-mix(in srgb, var(--triangles-color, var(--accent)) 92%, black); }
@@ -56,6 +57,8 @@ export class TrianglesComponent {
   readonly count = input(14);
   /** Seed for the layout, so a given element always looks the same. */
   readonly seed = input(1);
+  /** Triangles (default) or circles. */
+  readonly shape = input<PatternShape>('triangle');
 
   protected readonly triangles = computed<Triangle[]>(() => {
     const random = mulberry32(this.seed());

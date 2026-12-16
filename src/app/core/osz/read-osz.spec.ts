@@ -42,8 +42,6 @@ describe('readOsz', () => {
         artist: 'Test Artist',
         creator: 'Tester',
         version: 'Hard',
-        beatmapId: 123,
-        beatmapSetId: 45,
         objectCount: 4,
         starRating: expect.any(Number),
         lengthMs: 12000,

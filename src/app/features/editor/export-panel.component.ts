@@ -62,14 +62,14 @@ const STAGE_TEXT: Record<ExportStage, string> = {
           />
         </div>
         <p id="audio-offset-help" class="help">
-          Only change this if notes feel early or late in game. Positive values make the notes come
-          later relative to the music. Remembered for every map.
+          Only change this if notes feel <strong>early or late in game</strong>. Positive values make the
+          notes come <strong>later</strong> relative to the music. Remembered for every map.
         </p>
       </div>
     </details>
 
     <div class="actions">
-      <button type="button" class="export" [disabled]="!plan() || busy()" (click)="exportMap.emit()">
+      <button type="button" class="triangle-button" [disabled]="!plan() || busy()" (click)="exportMap.emit()">
         <app-triangles [count]="18" [seed]="11" />
         <span class="label">{{ busy() ? 'Exporting…' : 'Export practice map' }}</span>
       </button>
@@ -96,30 +96,17 @@ const STAGE_TEXT: Record<ExportStage, string> = {
       gap: 0.75rem 1rem;
       margin: 0;
     }
-    dt { color: var(--text-muted); font-size: 0.8125rem; }
+    dt { font-size: 0.8125rem; }
     dd { margin: 0.125rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
-    .advanced summary { cursor: pointer; color: var(--text-muted); font-weight: 600; font-size: 0.875rem; }
+    .advanced summary { cursor: pointer; font-weight: 600; font-size: 0.875rem; }
     .advanced[open] summary { margin-bottom: 0.5rem; }
     .advanced label { display: block; font-weight: 700; font-size: 0.875rem; margin-bottom: 0.25rem; }
     .advanced input { width: 8rem; }
     .offset-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
-    .help { flex: 1 1 16rem; margin: 0; color: var(--text-muted); font-size: 0.8125rem; line-height: 1.45; max-width: 36rem; }
-    .export {
-      position: relative;
-      overflow: hidden;
-      isolation: isolate;
-      min-height: 3rem;
-      padding: 0.5rem 1.75rem;
-      font-size: 1.0625rem;
-      --triangles-color: #c4246b;
-      border-color: #c4246b;
-      background: #c4246b;
-    }
-    .export:hover:not(:disabled) { border-color: #fff; }
-    .export .label { position: relative; color: #fff; }
+    .help { flex: 1 1 16rem; margin: 0; font-size: 0.8125rem; line-height: 1.45; max-width: 36rem; }
     .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
     .download { min-height: 3rem; padding: 0.5rem 1.5rem; font-size: 1.0625rem; }
-    .note { margin: -0.5rem 0 0; color: var(--text-muted); font-size: 0.8125rem; }
+    .note { margin: -0.5rem 0 0; font-size: 0.8125rem; }
     .note.error { color: var(--danger); font-weight: 600; }
     .note:empty { display: none; }
   `,

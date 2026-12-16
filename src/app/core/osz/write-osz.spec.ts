@@ -152,8 +152,6 @@ describe('createExportJob + buildPracticeOsz', () => {
     expect(practice.version).toBe('Hard [Practice 00:01–00:05]');
     expect(practice.audioFile).toBe('practice.wav');
     expect(practice.backgroundFile).toBe('bg.jpg');
-    expect(practice.beatmapId).toBe(0);
-    expect(practice.beatmapSetId).toBe(-1);
     expect(practice.objectCount).toBe(cut.objectCount);
     expect(new TextDecoder().decode(files[job.osuFileName])).not.toContain('video.mp4');
   });

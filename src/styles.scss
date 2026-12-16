@@ -14,17 +14,13 @@
   --surface: #1c1c1c;
   --surface-2: #26222f;
   --border: #2e2e2e;
-  --border-strong: #2e2e2e;
   --text: #f1eef6;
   --text-muted: #b5adc2;
   --accent: #ff3493;
-  --accent-strong: #ff0073;
   --accent-bg: rgb(255 122 184 / 0.1);
-  --on-accent: #1a0710;
   --danger: #ff6b6b;
   --danger-bg: rgb(255 107 107 / 0.1);
   --success: #00ff66;
-  --success-bg: rgba(76, 163, 111, 0.1);
   --warning: #ffb62e;
   --gold: #ffbf00;
   --focus: #4ba2ff;
@@ -71,7 +67,7 @@ button,
   justify-content: center;
   min-height: 2.5rem;
   padding: 0.4rem 1rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius-button);
   background: var(--surface-2);
   color: var(--text);
@@ -91,39 +87,56 @@ button:disabled {
   cursor: not-allowed;
 }
 
-button.primary {
-  border-color: var(--accent);
-  background: var(--accent);
-  color: var(--on-accent);
+/*
+ * The big pink buttons (Choose files, Continue, Export) with an osu!-style triangle background.
+ * Works on <button> and on links styled as buttons. Put <app-triangles> first inside and the
+ * text in a `.label` span. Add `.purple` for the purple variant (used with circles).
+ */
+.triangle-button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
+  min-height: 3rem;
+  padding: 0.5rem 1.75rem;
+  font-size: 1.0625rem;
+  /* Deeper pink than the accent so the white label keeps enough contrast. */
+  --triangles-color: #c4246b;
+  border-color: #c4246b;
+  background: #c4246b;
 }
 
-button.primary:hover:not(:disabled) {
-  background: var(--accent-strong);
-  border-color: var(--accent-strong);
+/* Deep purple: white text on it has about 5.7:1 contrast. */
+.triangle-button.purple {
+  --triangles-color: #7c3aed;
+  border-color: #7c3aed;
+  background: #7c3aed;
 }
 
-button.danger {
-  border-color: var(--danger);
-  background: var(--danger);
-  color: #1a0505;
+.triangle-button:hover:not(:disabled) {
+  border-color: #fff;
 }
 
-button.quiet {
-  border-color: transparent;
-  background: transparent;
-  color: var(--text-muted);
+.triangle-button .label {
+  position: relative;
+  color: #fff;
 }
 
-button.quiet:hover:not(:disabled) {
-  color: var(--danger);
-  border-color: var(--danger);
+/* Visually hidden, still read by screen readers. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
 }
 
 input[type='text'],
 input[type='number'] {
   min-height: 2.5rem;
   padding: 0.4rem 0.6rem;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg);
   color: var(--text);

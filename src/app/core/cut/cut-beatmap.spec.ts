@@ -4,7 +4,8 @@ import { serializeBeatmap } from '../beatmap/serialize';
 import { objectEndTime } from '../beatmap/timing';
 import { readSettings } from '../difficulty/apply-settings';
 import { CONSTANT_TEMPO_OSU, VARIABLE_TIMING_OSU } from '../testing/fixtures';
-import { CutError, CutOptions, cutBeatmap, Section, serializeCut } from './cut-beatmap';
+import { CutOptions, cutBeatmap, Section, serializeCut } from './cut-beatmap';
+import { CutError } from './plan-section';
 
 const constant = () => parseBeatmapSource(CONSTANT_TEMPO_OSU);
 const variable = () => parseBeatmapSource(VARIABLE_TIMING_OSU);
