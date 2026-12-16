@@ -51,11 +51,52 @@ import { SectionTimelineComponent } from './section-timeline.component';
           </header>
 
           <section class="panel" aria-labelledby="section-heading">
-            <h2 id="section-heading">Section</h2>
+            <div class="section-head">
+              <h2 id="section-heading">Section</h2>
+              <div class="section-tools" role="group" aria-label="Sections">
+                @for (section of store.sections(); track $index) {
+                  <button
+                    type="button"
+                    class="tool"
+                    [class.active]="$index === store.activeIndex()"
+                    [attr.aria-pressed]="$index === store.activeIndex()"
+                    [attr.aria-label]="'Section ' + ($index + 1)"
+                    [disabled]="store.exporting()"
+                    (click)="store.selectSection($index)"
+                  >
+                    {{ $index + 1 }}
+                  </button>
+                }
+                <button
+                  type="button"
+                  class="tool"
+                  aria-label="Add section"
+                  title="Add section"
+                  [disabled]="!store.canAddSection() || store.exporting()"
+                  (click)="store.addSection()"
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+                </button>
+                <button
+                  type="button"
+                  class="tool"
+                  [attr.aria-label]="'Remove section ' + (store.activeIndex() + 1)"
+                  [title]="'Remove section ' + (store.activeIndex() + 1)"
+                  [disabled]="!store.canRemoveSection() || store.exporting()"
+                  (click)="store.removeSection()"
+                >
+                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+                </button>
+              </div>
+            </div>
             <app-section-timeline
               [startTimes]="s.startTimes"
               [durationMs]="s.timelineEndMs"
-              [(section)]="store.section"
+              [section]="store.section()"
+              (sectionChange)="store.setSection($event)"
+              [sections]="store.sections()"
+              [activeIndex]="store.activeIndex()"
+              (activate)="store.selectSection($event)"
               [expandedSection]="expandedSection()"
               [audioStartMs]="audioStartMs()"
               [minSectionMs]="minSectionMs"
@@ -64,7 +105,8 @@ import { SectionTimelineComponent } from './section-timeline.component';
             />
             <app-section-inputs
               class="inputs"
-              [(section)]="store.section"
+              [section]="store.section()"
+              (sectionChange)="store.setSection($event)"
               [(leadInMs)]="store.leadInMs"
               [durationMs]="s.timelineEndMs"
               [minSectionMs]="minSectionMs"
@@ -75,8 +117,22 @@ import { SectionTimelineComponent } from './section-timeline.component';
           </section>
 
           <section class="panel" aria-labelledby="settings-heading">
-            <h2 id="settings-heading">Difficulty settings</h2>
-            <app-difficulty-settings [(settings)]="store.settings" [original]="s.originalSettings" />
+            <div class="section-head">
+              <h2 id="settings-heading">
+                Difficulty settings
+                @if (store.sections().length > 1) {
+                  <span class="sr-only">for section {{ store.activeIndex() + 1 }}</span>
+                }
+              </h2>
+              @if (store.sections().length > 1) {
+                <span class="tool active badge" aria-hidden="true">{{ store.activeIndex() + 1 }}</span>
+              }
+            </div>
+            <app-difficulty-settings
+              [settings]="store.settings()"
+              (settingsChange)="store.setSettings($event)"
+              [original]="s.originalSettings"
+            />
           </section>
 
           <section class="panel" aria-labelledby="export-heading">
@@ -84,6 +140,8 @@ import { SectionTimelineComponent } from './section-timeline.component';
             <app-export-panel
               [plan]="plan()"
               [planError]="planError()"
+              [difficultyCount]="store.sections().length"
+              [activeNumber]="store.activeIndex() + 1"
               [state]="store.exportState()"
               [stale]="stale()"
               [offsetMs]="store.offsetMs()"
@@ -130,6 +188,27 @@ import { SectionTimelineComponent } from './section-timeline.component';
       background: var(--surface);
     }
     h2 { margin: 0 0 0.75rem; font-size: 1.0625rem; }
+    /* Section buttons sit on the heading's line, so they take no extra room. */
+    .section-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      margin-bottom: 0.75rem;
+    }
+    .section-head h2 { margin: 0; }
+    .section-tools { display: flex; gap: 0.25rem; }
+    .tool {
+      min-width: 2rem;
+      min-height: 2rem;
+      padding: 0 0.5rem;
+      border-radius: var(--radius);
+      font-size: 0.875rem;
+      font-variant-numeric: tabular-nums lining-nums;
+    }
+    .badge { display: inline-flex; align-items: center; justify-content: center; border: 1px solid; font-weight: 600; }
+    .tool.active { border-color: var(--accent); background: var(--accent-bg); color: var(--accent); }
+    .tool svg { width: 0.875rem; height: 0.875rem; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
     .inputs { display: block; margin-top: 1rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -145,16 +224,22 @@ export class EditorPageComponent {
   /** True while a timeline handle or the section is being dragged. */
   protected readonly dragging = signal(false);
 
-  protected readonly plan = computed(() => {
+  /** Plan of the edited section, for the timeline and inputs. */
+  private readonly activePlan = computed(() => {
     const state = this.store.plan();
     return state?.ok ? state.plan : null;
   });
+  /** The edited section's plan, shown in the export summary; null while any section can't export. */
+  protected readonly plan = computed(() => (this.planError() ? null : this.activePlan()));
   protected readonly planError = computed(() => {
-    const state = this.store.plan();
-    return state && !state.ok ? state.message : null;
+    const plans = this.store.plans();
+    const index = plans.findIndex((state) => !state.ok);
+    const state = plans[index];
+    if (!state || state.ok) return null;
+    return plans.length > 1 ? `Section ${index + 1}: ${state.message}` : state.message;
   });
-  protected readonly expandedSection = computed(() => this.plan()?.section ?? null);
-  protected readonly audioStartMs = computed(() => this.plan()?.audioStartMs ?? null);
+  protected readonly expandedSection = computed(() => this.activePlan()?.section ?? null);
+  protected readonly audioStartMs = computed(() => this.activePlan()?.audioStartMs ?? null);
   protected readonly stale = computed(() => {
     const state = this.store.exportState();
     return state.status === 'done' && state.key !== this.store.exportKey();

@@ -33,6 +33,10 @@ export interface CutOptions {
   songLengthMs?: number;
   /** AR / CS / OD / HP to apply. Missing values keep the original. */
   settings?: Partial<DifficultySettings>;
+  /** Name of the practice audio file the map plays. Default "practice.wav". */
+  audioFileName?: string;
+  /** Extra text for the difficulty name, e.g. "AR10 OD9" (see practiceVersion). */
+  versionLabel?: string;
 }
 
 export interface CutResult {
@@ -107,13 +111,13 @@ export function cutBeatmap(
   beatmap.editor.bookmarks = shiftBookmarks(original.editor.bookmarks, audioWindow, shift);
 
   // 7. Metadata so the export can never overwrite the original map.
-  beatmap.metadata.version = practiceVersion(original.metadata.version, section);
+  beatmap.metadata.version = practiceVersion(original.metadata.version, section, options.versionLabel);
   beatmap.metadata.beatmapId = 0;
   beatmap.metadata.beatmapSetId = -1;
   if (!beatmap.metadata.tags.some((tag) => tag.toLowerCase() === PRACTICE_TAG)) {
     beatmap.metadata.tags = [...beatmap.metadata.tags, PRACTICE_TAG];
   }
-  beatmap.general.audioFilename = PRACTICE_AUDIO_FILENAME;
+  beatmap.general.audioFilename = options.audioFileName ?? PRACTICE_AUDIO_FILENAME;
 
   return {
     beatmap,
@@ -140,9 +144,10 @@ export function serializeCut(result: CutResult): string {
   return serializeBeatmap(result.beatmap, result.hitObjectLines);
 }
 
-/** "<version> [Practice mm:ss–mm:ss]" */
-export function practiceVersion(version: string, section: Section): string {
-  return `${version} [Practice ${formatClock(section.startMs)}–${formatClock(section.endMs)}]`;
+/** "<version> [Practice mm:ss–mm:ss]", or "<version> [Practice mm:ss–mm:ss <label>]". */
+export function practiceVersion(version: string, section: Section, label = ''): string {
+  const range = `${formatClock(section.startMs)}–${formatClock(section.endMs)}`;
+  return `${version} [Practice ${range}${label.trim() ? ` ${label.trim()}` : ''}]`;
 }
 
 function shiftObject(object: HitObject, shift: number, newCombo: boolean): HitObject {

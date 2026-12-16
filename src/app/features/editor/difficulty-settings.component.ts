@@ -25,7 +25,12 @@ const ROWS: readonly SettingRow[] = [
   template: `
     <div class="rows">
       @for (row of rows; track row.key) {
-        <div class="row" [class.changed]="settings()[row.key] !== original()[row.key]">
+        <div
+          class="row"
+          [class.changed]="settings()[row.key] !== original()[row.key]"
+          [class.easier]="settings()[row.key] < original()[row.key]"
+          [style.--drift.%]="drift(row.key)"
+        >
           <label [for]="'setting-' + row.key" class="name">
             <strong>{{ row.short }}</strong>
             <span>{{ row.name }}</span>
@@ -73,7 +78,16 @@ const ROWS: readonly SettingRow[] = [
     .name strong { width: 1.75rem; }
     .name span { font-size: 0.875rem; }
     .changed .name strong, .changed .number { color: var(--gold); }
-    input[type='range'] { width: 100%; accent-color: var(--accent); }
+    /*
+     * Blue at the original value. Harder (higher) turns red and easier (lower) turns green,
+     * more so the further it moves (see drift()).
+     */
+    input[type='range'] {
+      width: 100%;
+      accent-color: color-mix(in oklch, var(--drift-color) var(--drift, 0%), #4ba2ff);
+    }
+    .row { --drift-color: #ff3b3b; }
+    .row.easier { --drift-color: #2fd16b; }
     .number { width: 100%; font-variant-numeric: tabular-nums lining-nums; }
     .original { font-size: 0.8125rem; white-space: nowrap; }
     @media (max-width: 40rem) {
@@ -98,6 +112,19 @@ export class DifficultySettingsComponent {
     const original = this.original();
     return ROWS.some(({ key }) => current[key] !== original[key]);
   });
+
+  /**
+   * 0–100: how far the setting has moved from its original value, as a share of the room
+   * there was in that direction. At the end of the slider it is always 100 (fully red at the
+   * max, fully green at the min), whatever the original value was.
+   */
+  protected drift(key: keyof DifficultySettings): number {
+    const current = this.settings()[key];
+    const original = this.original()[key];
+    const room = current > original ? SETTING_MAX - original : original - SETTING_MIN;
+    if (room <= 0) return 0;
+    return Math.min(Math.abs(current - original) / room, 1) * 100;
+  }
 
   protected set(key: keyof DifficultySettings, value: number): void {
     const clean = clampSetting(value);

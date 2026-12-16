@@ -3,7 +3,7 @@ import { zipSync } from 'fflate';
 import { CONSTANT_TEMPO_OSU, VARIABLE_TIMING_OSU, textBytes } from '../../core/testing/fixtures';
 import { LibraryService } from '../../data/library.service';
 import { LIBRARY_STORAGE, MemoryLibraryStore } from '../../data/library.store';
-import { EditorStore } from './editor.store';
+import { EditorStore, settingsLabel, uniqueDifficulties } from './editor.store';
 
 async function setup(entries: Record<string, string> = { 'easy.osu': CONSTANT_TEMPO_OSU, 'hard.osu': VARIABLE_TIMING_OSU }) {
   TestBed.configureTestingModule({
@@ -58,11 +58,93 @@ describe('EditorStore', () => {
     expect(store.plan()).toEqual({ ok: false, message: 'There are no hit objects in this section.' });
   });
 
+  it('adds up to 5 sections after the edited one and removes them again', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    store.setSection({ startMs: 1000, endMs: 3000 });
+
+    store.addSection();
+    expect(store.sections()).toEqual([
+      { startMs: 1000, endMs: 3000 },
+      { startMs: 3000, endMs: 5000 },
+    ]);
+    expect(store.activeIndex()).toBe(1);
+    store.setSection({ startMs: 11000, endMs: 13000 });
+    // No room after the map ends: the new one goes before.
+    store.addSection();
+    expect(store.section()).toEqual({ startMs: 9000, endMs: 11000 });
+    // Never on top of another section while there is room elsewhere.
+    store.addSection();
+    expect(store.section()).toEqual({ startMs: 7000, endMs: 9000 });
+    store.addSection();
+    expect(store.sections()).toHaveLength(5);
+    expect(store.canAddSection()).toBe(false);
+    store.addSection();
+    expect(store.sections()).toHaveLength(5);
+
+    store.selectSection(1);
+    store.removeSection();
+    expect(store.sections()).toHaveLength(4);
+    expect(store.section()).toEqual({ startMs: 9000, endMs: 11000 });
+    store.selectSection(3);
+    store.removeSection();
+    expect(store.activeIndex()).toBe(2);
+    store.removeSection();
+    store.removeSection();
+    expect(store.sections()).toEqual([{ startMs: 1000, endMs: 3000 }]);
+    expect(store.canRemoveSection()).toBe(false);
+    store.removeSection();
+    expect(store.sections()).toHaveLength(1);
+  });
+
+  it('plans every section', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    store.setSection({ startMs: 1000, endMs: 2000 });
+    store.addSection();
+    store.setSection({ startMs: 6000, endMs: 11000 });
+    expect(store.plans().map((p) => p.ok)).toEqual([true, false]);
+    expect(store.plan()?.ok).toBe(false);
+  });
+
+  it('keeps settings separate for each section', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    const original = store.settings();
+    store.setSettings({ ...original, approachRate: 10 });
+    store.addSection();
+    expect(store.settings()).toEqual(original);
+    store.setSettings({ ...original, circleSize: 6 });
+    store.selectSection(0);
+    expect(store.settings().approachRate).toBe(10);
+    store.resetSettings();
+    expect(store.settings()).toEqual(original);
+    store.selectSection(1);
+    expect(store.settings().circleSize).toBe(6);
+    store.removeSection(0);
+    expect(store.sectionSettings()).toEqual([{ ...original, circleSize: 6 }]);
+  });
+
+  it('labels changed settings and keeps same-range sections with other settings', () => {
+    const original = { approachRate: 9, circleSize: 4, overallDifficulty: 8, drainRate: 5 };
+    expect(settingsLabel(original, original)).toBe('');
+    expect(settingsLabel({ ...original, approachRate: 10, drainRate: 6.5 }, original)).toBe('AR10 HP6.5');
+    const range = { startMs: 1000, endMs: 3000 };
+    const harder = { ...original, approachRate: 10 };
+    expect(
+      uniqueDifficulties([{ startMs: 5000, endMs: 6000 }, range, range, range], [original, original, harder, original]),
+    ).toEqual([
+      { section: range, settings: original },
+      { section: range, settings: harder },
+      { section: { startMs: 5000, endMs: 6000 }, settings: original },
+    ]);
+  });
+
   it('resets settings to the original values', async () => {
     const { store, map } = await setup();
     await store.load(map.difficulties[0].difficultyId);
     const original = store.settings();
-    store.settings.set({ ...original, approachRate: 10 });
+    store.setSettings({ ...original, approachRate: 10 });
     store.resetSettings();
     expect(store.settings()).toEqual(original);
   });

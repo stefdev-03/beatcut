@@ -65,7 +65,10 @@ export function runExportJob(
       reject(new ExportError(event.message || 'The export worker failed.'));
     });
 
-    worker.postMessage(job, job.audio.channels.map((channel) => channel.buffer));
+    worker.postMessage(
+      job,
+      job.difficulties.flatMap((difficulty) => difficulty.audio.channels.map((channel) => channel.buffer)),
+    );
   });
 }
 
@@ -92,7 +95,8 @@ function toResult(job: ExportJob, bytes: Uint8Array): ExportedOsz {
 export interface PracticeExportInput {
   /** Files of the original .osz. */
   files: OszFiles;
-  cut: CutResult;
+  /** One cut per practice difficulty. */
+  cuts: readonly CutResult[];
   /** Archive path of the background image, or null. */
   backgroundFile: string | null;
   /** Archive paths of the song audio of every difficulty (never copied into the export). */
@@ -112,13 +116,15 @@ export async function exportPracticeMap(
   onProgress: (stage: ExportProgressStage) => void = () => undefined,
 ): Promise<ExportedOsz> {
   onProgress('slicing-audio');
-  const window = practiceAudioWindow(input.cut.audioStartMs, input.cut.audioEndMs, input.offsetMs);
+  const audio = input.cuts.map((cut) =>
+    slicePcm(input.song, practiceAudioWindow(cut.audioStartMs, cut.audioEndMs, input.offsetMs)),
+  );
   const job = createExportJob({
     files: input.files,
-    cut: input.cut,
+    cuts: input.cuts,
     backgroundFile: input.backgroundFile,
     songFiles: input.songFiles,
-    audio: slicePcm(input.song, window),
+    audio,
   });
   return runExportJob(job, onProgress);
 }

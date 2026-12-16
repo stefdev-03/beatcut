@@ -21,7 +21,13 @@ const STAGE_TEXT: Record<ExportStage, string> = {
     @if (plan(); as p) {
       <dl class="summary">
         <div>
-          <dt>Section</dt>
+          <!-- With several sections: which one is shown, and how many difficulties the export makes. -->
+          <dt>
+            Section
+            @if (difficultyCount() > 1) {
+              {{ activeNumber() }} of {{ difficultyCount() }}
+            }
+          </dt>
           <dd>{{ time(p.section.startMs) }} – {{ time(p.section.endMs) }}</dd>
         </div>
         <div>
@@ -115,6 +121,10 @@ const STAGE_TEXT: Record<ExportStage, string> = {
 export class ExportPanelComponent {
   readonly plan = input<SectionPlan | null>(null);
   readonly planError = input<string | null>(null);
+  /** How many practice difficulties the export makes. */
+  readonly difficultyCount = input(1);
+  /** Number (from 1) of the section the summary shows. */
+  readonly activeNumber = input(1);
   readonly state = input.required<ExportState>();
   /** True when the finished export was made with different inputs than the current ones. */
   readonly stale = input(false);

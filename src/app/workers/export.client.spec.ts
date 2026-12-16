@@ -26,7 +26,7 @@ describe('exportPracticeMap (main-thread fallback)', () => {
     const result = await exportPracticeMap(
       {
         files: contents.files,
-        cut,
+        cuts: [cut],
         backgroundFile: null,
         songFiles: ['audio.mp3'],
         song,

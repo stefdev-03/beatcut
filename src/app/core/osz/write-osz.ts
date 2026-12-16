@@ -108,10 +108,12 @@ export function sanitizeFileName(name: string, fallback = 'beatmap'): string {
   return clean || fallback;
 }
 
-/** "<Artist> - <Title> (Practice mm-ss to mm-ss).osz" */
-export function practiceOszFileName(artist: string, title: string, section: Section): string {
-  const range = `${formatClock(section.startMs, '-')} to ${formatClock(section.endMs, '-')}`;
-  return `${sanitizeFileName(`${artist} - ${title} (Practice ${range})`)}.osz`;
+/** "<Artist> - <Title> (Practice mm-ss to mm-ss).osz", with every range when there are several. */
+export function practiceOszFileName(artist: string, title: string, sections: readonly Section[]): string {
+  const ranges = sections
+    .map((section) => `${formatClock(section.startMs, '-')} to ${formatClock(section.endMs, '-')}`)
+    .join(', ');
+  return `${sanitizeFileName(`${artist} - ${title} (Practice ${ranges})`)}.osz`;
 }
 
 /** "<Artist> - <Title> (<Creator>) [<Version>].osu", the name osu! itself gives difficulty files. */
@@ -120,53 +122,73 @@ export function practiceOsuFileName(result: CutResult): string {
   return `${sanitizeFileName(`${artist} - ${title} (${creator}) [${version}]`)}.osu`;
 }
 
-/** Everything the export worker needs to build the practice .osz. */
-export interface ExportJob {
-  oszFileName: string;
+export type JobAudio = { sampleRate: number; channels: Float32Array[] };
+
+/** One practice difficulty of the export: its .osu and its own slice of the song. */
+export interface JobDifficulty {
   osuFileName: string;
   osuText: string;
   audioFileName: string;
   /** Sliced song, already faded. Its buffers are transferred to the worker. */
-  audio: { sampleRate: number; channels: Float32Array[] };
+  audio: JobAudio;
+}
+
+/** Everything the export worker needs to build the practice .osz. */
+export interface ExportJob {
+  oszFileName: string;
+  difficulties: JobDifficulty[];
   assets: OszEntries;
 }
 
 export interface ExportJobInput {
   files: OszFiles;
-  cut: CutResult;
+  /** One cut per practice difficulty, each with its own audio file name. */
+  cuts: readonly CutResult[];
   /** Archive path of the background image, or null. */
   backgroundFile: string | null;
   songFiles: readonly string[];
-  audio: ExportJob['audio'];
+  /** The audio of each cut, in the same order. */
+  audio: readonly JobAudio[];
 }
 
-/** Puts together the .osu text, file names and assets of a practice export. */
+/** Puts together the .osu texts, file names and assets of a practice export. */
 export function createExportJob(input: ExportJobInput): ExportJob {
-  const { cut } = input;
-  const audioFileName = cut.beatmap.general.audioFilename;
-  const assets = selectPracticeAssets(input.files, {
-    backgroundFile: input.backgroundFile,
-    hitObjectLines: cut.hitObjectLines,
-    songFiles: input.songFiles,
-  });
-  // Never let an asset replace the new .osu or the practice audio.
-  const osuFileName = practiceOsuFileName(cut);
+  const { cuts } = input;
+  if (cuts.length === 0 || cuts.length !== input.audio.length) {
+    throw new Error('Every practice difficulty needs its own audio.');
+  }
+  const difficulties = cuts.map((cut, i) => ({
+    osuFileName: practiceOsuFileName(cut),
+    osuText: serializeCut(cut),
+    audioFileName: cut.beatmap.general.audioFilename,
+    audio: input.audio[i],
+  }));
+  const assets: OszEntries = {};
+  for (const cut of cuts) {
+    Object.assign(
+      assets,
+      selectPracticeAssets(input.files, {
+        backgroundFile: input.backgroundFile,
+        hitObjectLines: cut.hitObjectLines,
+        songFiles: input.songFiles,
+      }),
+    );
+  }
+  // Never let an asset replace a new .osu or a practice audio file.
+  const reserved = new Set(difficulties.flatMap((d) => [d.osuFileName, d.audioFileName].map(normalizePath)));
   for (const path of Object.keys(assets)) {
-    const name = normalizePath(path);
-    if (name === normalizePath(audioFileName) || name === normalizePath(osuFileName)) {
+    if (reserved.has(normalizePath(path))) {
       delete assets[path];
     }
   }
+  const { artist, title } = cuts[0].beatmap.metadata;
   return {
     oszFileName: practiceOszFileName(
-      cut.beatmap.metadata.artist,
-      cut.beatmap.metadata.title,
-      cut.section,
+      artist,
+      title,
+      cuts.map((cut) => cut.section),
     ),
-    osuFileName,
-    osuText: serializeCut(cut),
-    audioFileName,
-    audio: input.audio,
+    difficulties,
     assets,
   };
 }
@@ -182,13 +204,16 @@ export function buildPracticeOsz(
   onStage: (stage: ExportStage) => void = () => undefined,
 ): Uint8Array {
   onStage('encoding-audio');
-  const wav = encodeWav(job.audio);
+  const entries: OszEntries = { ...job.assets };
+  const encoder = new TextEncoder();
+  for (const difficulty of job.difficulties) {
+    entries[difficulty.audioFileName] = encodeWav(difficulty.audio);
+  }
   onStage('packaging');
-  return writeOsz({
-    ...job.assets,
-    [job.osuFileName]: new TextEncoder().encode(job.osuText),
-    [job.audioFileName]: wav,
-  });
+  for (const difficulty of job.difficulties) {
+    entries[difficulty.osuFileName] = encoder.encode(difficulty.osuText);
+  }
+  return writeOsz(entries);
 }
 
 function extension(path: string): string {

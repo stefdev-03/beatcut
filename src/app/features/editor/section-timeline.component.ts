@@ -97,15 +97,21 @@ export class SectionTimelineComponent {
   readonly audioStartMs = input<number | null>(null);
   readonly minSectionMs = input(250);
   readonly disabled = input(false);
+  /** Every section, the edited one included; the others are drawn faintly and can be clicked. */
+  readonly sections = input<readonly Section[]>([]);
+  /** Index of `section` in `sections`. */
+  readonly activeIndex = input(0);
   /** True once a drag starts moving the section, false when it ends. */
   readonly dragging = output<boolean>();
+  /** Asks to edit another section (its index in `sections`). */
+  readonly activate = output<number>();
 
   private readonly canvas = viewChild.required<ElementRef<HTMLCanvasElement>>('canvas');
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly destroyRef = inject(DestroyRef);
   /** Canvas size in CSS px; set by a ResizeObserver. */
   private readonly size = signal({ width: 0, height: 0, ratio: 1 });
-  private readonly hover = signal<DragMode | null>(null);
+  private readonly hover = signal<DragMode | 'other' | null>(null);
   private drag: Drag | null = null;
 
   protected readonly cursor = computed(() => {
@@ -116,6 +122,8 @@ export class SectionTimelineComponent {
         return 'ew-resize';
       case 'move':
         return this.drag ? 'grabbing' : 'grab';
+      case 'other':
+        return 'pointer';
       default:
         return 'crosshair';
     }
@@ -164,6 +172,8 @@ export class SectionTimelineComponent {
     const audioStart = this.audioStartMs();
     const duration = this.durationMs();
     const disabled = this.disabled();
+    const sections = this.sections();
+    const activeIndex = this.activeIndex();
     const canvas = this.canvas().nativeElement;
     if (width === 0 || height === 0) return;
 
@@ -195,6 +205,20 @@ export class SectionTimelineComponent {
         ctx.globalAlpha = 1;
       }
     }
+
+    // The other sections: a faint band with thin edges.
+    sections.forEach((other, i) => {
+      if (i === activeIndex) return;
+      const from = x(other.startMs);
+      const to = x(other.endMs);
+      ctx.fillStyle = colors.text;
+      ctx.globalAlpha = 0.07;
+      ctx.fillRect(from, 0, to - from, graphBottom);
+      ctx.globalAlpha = 0.4;
+      ctx.fillRect(Math.round(from), 0, 1, graphBottom);
+      ctx.fillRect(Math.round(to) - 1, 0, 1, graphBottom);
+      ctx.globalAlpha = 1;
+    });
 
     // Selection background.
     const selFrom = x(section.startMs);
@@ -244,6 +268,18 @@ export class SectionTimelineComponent {
     ctx.fillStyle = colors.surface;
     for (const px of [selFrom, selTo]) {
       ctx.fillRect(Math.round(px) - 1, graphBottom / 2 - 5, 2, 10);
+    }
+
+    // Section numbers, once there is more than one.
+    if (sections.length > 1) {
+      ctx.font = `700 11px ${getComputedStyle(this.host.nativeElement).fontFamily}`;
+      ctx.textBaseline = 'top';
+      sections.forEach((s, i) => {
+        ctx.fillStyle = colors.text;
+        ctx.globalAlpha = i === activeIndex ? 1 : 0.6;
+        ctx.fillText(String(i + 1), x(s.startMs) + 5, 4);
+      });
+      ctx.globalAlpha = 1;
     }
 
     // Time axis.
@@ -316,6 +352,14 @@ export class SectionTimelineComponent {
     if (this.disabled() || event.button !== 0) return;
     const px = this.localX(event);
     const mode = this.hitTest(px, event.pointerType);
+    if (mode === null) {
+      const other = this.otherAt(px);
+      if (other !== null) {
+        this.activate.emit(other);
+        event.preventDefault();
+        return;
+      }
+    }
     this.drag = {
       mode: mode ?? 'create',
       pointerId: event.pointerId,
@@ -333,7 +377,7 @@ export class SectionTimelineComponent {
     const px = this.localX(event);
     const drag = this.drag;
     if (!drag || drag.pointerId !== event.pointerId) {
-      if (!this.disabled()) this.hover.set(this.hitTest(px, event.pointerType));
+      if (!this.disabled()) this.hover.set(this.hoverAt(px, event.pointerType));
       return;
     }
     if (!drag.moved && Math.abs(px - drag.downX) < 3) return;
@@ -376,7 +420,7 @@ export class SectionTimelineComponent {
       const start = clamp(drag.downMs, 0, this.durationMs() - this.minSectionMs());
       this.update(start, Math.min(this.durationMs(), start + length));
     }
-    this.hover.set(this.hitTest(this.localX(event), event.pointerType));
+    this.hover.set(this.hoverAt(this.localX(event), event.pointerType));
   }
 
   protected onPointerCancel(): void {
@@ -392,6 +436,18 @@ export class SectionTimelineComponent {
     if (current.startMs !== start || current.endMs !== end) {
       this.section.set({ startMs: start, endMs: end });
     }
+  }
+
+  private hoverAt(px: number, pointerType: string): DragMode | 'other' | null {
+    return this.hitTest(px, pointerType) ?? (this.otherAt(px) !== null ? 'other' : null);
+  }
+
+  /** Index of the section under `px` that is not being edited, or null. */
+  private otherAt(px: number): number | null {
+    const ms = this.toMs(px);
+    const active = this.activeIndex();
+    const index = this.sections().findIndex((s, i) => i !== active && ms >= s.startMs && ms <= s.endMs);
+    return index < 0 ? null : index;
   }
 
   private hitTest(px: number, pointerType: string): DragMode | null {

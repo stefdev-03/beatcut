@@ -98,7 +98,7 @@ describe('file names', () => {
 
   it('names the .osz after artist, title and section', () => {
     expect(
-      practiceOszFileName('Camellia', 'Flamewall?', { startMs: 98_658, endMs: 203_478 }),
+      practiceOszFileName('Camellia', 'Flamewall?', [{ startMs: 98_658, endMs: 203_478 }]),
     ).toBe('Camellia - Flamewall- (Practice 01-38 to 03-23).osz');
   });
 
@@ -121,10 +121,10 @@ describe('createExportJob + buildPracticeOsz', () => {
   const audio = { sampleRate: 1000, channels: [new Float32Array(5000), new Float32Array(5000)] };
   const job = createExportJob({
     files: contents.files,
-    cut,
+    cuts: [cut],
     backgroundFile: hard.backgroundFile,
     songFiles: contents.difficulties.flatMap((d) => (d.audioFile ? [d.audioFile] : [])),
-    audio,
+    audio: [audio],
   });
 
   it('builds a .osz with the new .osu, practice.wav, background and hitsounds only', () => {
@@ -144,6 +144,27 @@ describe('createExportJob + buildPracticeOsz', () => {
     expect(job.oszFileName).toBe('Test Artist - Test Song (Practice 00-01 to 00-05).osz');
   });
 
+  it('puts several cuts in one .osz, each with its own audio file', () => {
+    const first = cutBeatmap(source, { startMs: 1000, endMs: 3000 }, { audioFileName: 'practice-1.wav' });
+    const second = cutBeatmap(source, { startMs: 4000, endMs: 5000 }, { audioFileName: 'practice-2.wav' });
+    const sliced = () => ({ sampleRate: 1000, channels: [new Float32Array(100)] });
+    const multi = createExportJob({
+      files: contents.files,
+      cuts: [first, second],
+      backgroundFile: hard.backgroundFile,
+      songFiles: ['audio.mp3'],
+      audio: [sliced(), sliced()],
+    });
+    const reread = readOsz(buildPracticeOsz(multi));
+    expect(reread.difficulties.map((d) => [d.version, d.audioFile]).sort()).toEqual([
+      ['Hard [Practice 00:01–00:03]', 'practice-1.wav'],
+      ['Hard [Practice 00:04–00:05]', 'practice-2.wav'],
+    ]);
+    expect(reread.files['practice-1.wav']).toBeDefined();
+    expect(reread.files['practice-2.wav']).toBeDefined();
+    expect(multi.oszFileName).toBe('Test Artist - Test Song (Practice 00-01 to 00-03, 00-04 to 00-05).osz');
+  });
+
   it('writes a .osu that uses practice.wav, keeps the background and reads back as osu!standard', () => {
     const files = unzipSync(buildPracticeOsz(job));
     const reread = readOsz(zipSync(files));
@@ -153,6 +174,6 @@ describe('createExportJob + buildPracticeOsz', () => {
     expect(practice.audioFile).toBe('practice.wav');
     expect(practice.backgroundFile).toBe('bg.jpg');
     expect(practice.objectCount).toBe(cut.objectCount);
-    expect(new TextDecoder().decode(files[job.osuFileName])).not.toContain('video.mp4');
+    expect(new TextDecoder().decode(files[job.difficulties[0].osuFileName])).not.toContain('video.mp4');
   });
 });

@@ -2,7 +2,7 @@ import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { AudioDecodeError, decodeAudio } from '../../core/audio/decode-audio';
 import { pcmDurationMs } from '../../core/audio/slice-pcm';
 import { parseBeatmapSourceBytes, ParsedBeatmap } from '../../core/beatmap/parse';
-import { cutBeatmap } from '../../core/cut/cut-beatmap';
+import { cutBeatmap, PRACTICE_AUDIO_FILENAME } from '../../core/cut/cut-beatmap';
 import { Section, TimeSpan } from '../../core/cut/expand-section';
 import {
   CutError,
@@ -24,6 +24,8 @@ export const DEFAULT_SELECTION_MS = 20_000;
 export const MIN_SECTION_MS = 250;
 export const MAX_LEAD_IN_MS = 10_000;
 export const MAX_OFFSET_MS = 500;
+/** Most sections (practice difficulties) one export can hold. */
+export const MAX_SECTIONS = 5;
 const OFFSET_STORAGE_KEY = 'beatcut.audioOffsetMs';
 
 /** Everything the editor needs about the open difficulty. */
@@ -67,36 +69,48 @@ export class EditorStore implements OnDestroy {
   readonly loadState = signal<LoadState>({ status: 'loading' });
   readonly session = signal<EditorSession | null>(null);
 
-  /** The section the player asked for, in original song time. */
-  readonly section = signal<Section>({ startMs: 0, endMs: DEFAULT_SELECTION_MS });
+  /** The sections the player asked for, in original song time; each becomes one difficulty. */
+  readonly sections = signal<readonly Section[]>([{ startMs: 0, endMs: DEFAULT_SELECTION_MS }]);
+  /** Which of `sections` the timeline and inputs edit. */
+  readonly activeIndex = signal(0);
+  /** The section being edited. */
+  readonly section = computed(() => this.sections()[this.activeIndex()]);
+  readonly canAddSection = computed(() => this.sections().length < MAX_SECTIONS);
+  readonly canRemoveSection = computed(() => this.sections().length > 1);
   readonly leadInMs = signal(DEFAULT_LEAD_IN_MS);
-  readonly settings = signal<DifficultySettings>({
-    approachRate: 5,
-    circleSize: 5,
-    overallDifficulty: 5,
-    drainRate: 5,
-  });
+  /** AR / CS / OD / HP of each section's difficulty, in the order of `sections`. */
+  readonly sectionSettings = signal<readonly DifficultySettings[]>([
+    { approachRate: 5, circleSize: 5, overallDifficulty: 5, drainRate: 5 },
+  ]);
+  /** Settings of the section being edited. */
+  readonly settings = computed(() => this.sectionSettings()[this.activeIndex()]);
   /** Global audio offset (± ms), remembered across maps. */
   readonly offsetMs = signal(readStoredOffset());
 
   readonly exportState = signal<ExportState>({ status: 'idle' });
 
-  /** What the current selection will export: expanded section, objects, audio window. */
-  readonly plan = computed<PlanState | null>(() => {
+  /** What each section will export: expanded section, objects, audio window. */
+  readonly plans = computed<PlanState[]>(() => {
     const session = this.session();
     if (!session) {
-      return null;
+      return [];
     }
-    try {
-      return { ok: true, plan: planSection(session.spans, this.section(), { leadInMs: this.leadInMs() }) };
-    } catch (error) {
-      return { ok: false, message: error instanceof Error ? error.message : String(error) };
-    }
+    const leadInMs = this.leadInMs();
+    return this.sections().map((section): PlanState => {
+      try {
+        return { ok: true, plan: planSection(session.spans, section, { leadInMs }) };
+      } catch (error) {
+        return { ok: false, message: error instanceof Error ? error.message : String(error) };
+      }
+    });
   });
+
+  /** The plan of the section being edited. */
+  readonly plan = computed<PlanState | null>(() => this.plans()[this.activeIndex()] ?? null);
 
   /** Identifies the inputs of an export, to tell whether a finished export is still current. */
   readonly exportKey = computed(() =>
-    JSON.stringify([this.section(), this.leadInMs(), this.settings(), this.offsetMs()]),
+    JSON.stringify([this.sections(), this.leadInMs(), this.sectionSettings(), this.offsetMs()]),
   );
 
   readonly exporting = computed(() => this.exportState().status === 'running');
@@ -139,9 +153,10 @@ export class EditorStore implements OnDestroy {
         timelineEndMs: Math.ceil((lastEnd + 1000) / 1000) * 1000,
         originalSettings: readSettings(parsed.beatmap.difficulty),
       };
-      this.settings.set({ ...session.originalSettings });
+      this.sectionSettings.set([{ ...session.originalSettings }]);
       this.leadInMs.set(DEFAULT_LEAD_IN_MS);
-      this.section.set(defaultSection(startTimes, session.timelineEndMs));
+      this.sections.set([defaultSection(startTimes, session.timelineEndMs)]);
+      this.activeIndex.set(0);
       this.session.set(session);
       this.loadState.set({ status: 'ready' });
     } catch (error) {
@@ -153,8 +168,68 @@ export class EditorStore implements OnDestroy {
     }
   }
 
+  /** Replaces the section being edited. */
   setSection(section: Section): void {
-    this.section.set(section);
+    const index = this.activeIndex();
+    this.sections.update((sections) => sections.map((s, i) => (i === index ? section : s)));
+  }
+
+  /** Replaces the settings of the section being edited. */
+  setSettings(settings: DifficultySettings): void {
+    const index = this.activeIndex();
+    this.sectionSettings.update((all) => all.map((s, i) => (i === index ? settings : s)));
+  }
+
+  selectSection(index: number): void {
+    if (index >= 0 && index < this.sections().length) {
+      this.activeIndex.set(index);
+    }
+  }
+
+  /**
+   * Adds a section as long as the one being edited, in the first free spot: right after it,
+   * right before it, then next to any other section. Its settings start at the original values.
+   * Then edits it.
+   */
+  addSection(): void {
+    const session = this.session();
+    if (!session || !this.canAddSection()) {
+      return;
+    }
+    const sections = this.sections();
+    const { startMs, endMs } = this.section();
+    const length = endMs - startMs;
+    const end = session.timelineEndMs;
+    const fits = (start: number) =>
+      start >= 0 &&
+      start + length <= end &&
+      sections.every((s) => start + length <= s.startMs || start >= s.endMs);
+    const candidates = [
+      endMs,
+      startMs - length,
+      ...sections.flatMap((s) => [s.endMs, s.startMs - length]),
+      0,
+      end - length,
+    ];
+    // With no free spot, it goes right after (it may overlap; the player moves it).
+    const start = candidates.find(fits) ?? Math.max(0, Math.min(endMs, end - length));
+    this.sections.set([...sections, { startMs: start, endMs: Math.min(end, start + length) }]);
+    this.sectionSettings.update((all) => [...all, { ...session.originalSettings }]);
+    this.activeIndex.set(sections.length);
+  }
+
+  /** Removes a section (the one being edited by default); the last one left stays. */
+  removeSection(index = this.activeIndex()): void {
+    const sections = this.sections();
+    if (sections.length <= 1 || index < 0 || index >= sections.length) {
+      return;
+    }
+    this.sections.set(sections.filter((_, i) => i !== index));
+    this.sectionSettings.update((all) => all.filter((_, i) => i !== index));
+    const active = this.activeIndex();
+    if (active > index || active === sections.length - 1) {
+      this.activeIndex.set(active - 1);
+    }
   }
 
   setOffset(offsetMs: number): void {
@@ -166,10 +241,11 @@ export class EditorStore implements OnDestroy {
     }
   }
 
+  /** Puts the settings of the section being edited back to the original values. */
   resetSettings(): void {
     const session = this.session();
     if (session) {
-      this.settings.set({ ...session.originalSettings });
+      this.setSettings({ ...session.originalSettings });
     }
   }
 
@@ -183,7 +259,7 @@ export class EditorStore implements OnDestroy {
       return;
     }
     const key = this.exportKey();
-    const section = this.section();
+    const difficulties = uniqueDifficulties(this.sections(), this.sectionSettings());
     const audioFile = session.difficulty.audioFile;
     this.clearExport();
     if (!audioFile) {
@@ -194,15 +270,21 @@ export class EditorStore implements OnDestroy {
       this.exportState.set({ status: 'running', stage: 'decoding-audio' });
       const song = await decodeAudio(session.files[audioFile]);
       this.exportState.set({ status: 'running', stage: 'cutting' });
-      const cut = cutBeatmap(session.parsed, section, {
-        leadInMs: this.leadInMs(),
-        songLengthMs: pcmDurationMs(song),
-        settings: this.settings(),
-      });
+      const cuts = difficulties.map(({ section, settings }, i) =>
+        cutBeatmap(session.parsed, section, {
+          leadInMs: this.leadInMs(),
+          songLengthMs: pcmDurationMs(song),
+          settings,
+          // One audio file per difficulty, since each plays its own slice of the song.
+          audioFileName: difficulties.length === 1 ? PRACTICE_AUDIO_FILENAME : `practice-${i + 1}.wav`,
+          // Changed settings in the name, so difficulties of the same range are told apart.
+          versionLabel: settingsLabel(settings, session.originalSettings),
+        }),
+      );
       const result = await exportPracticeMap(
         {
           files: session.files,
-          cut,
+          cuts,
           backgroundFile: session.difficulty.backgroundFile,
           songFiles: session.map.difficulties.flatMap((d) => (d.audioFile ? [d.audioFile] : [])),
           song,
@@ -235,6 +317,43 @@ export class EditorStore implements OnDestroy {
     }
     this.exportState.set({ status: 'idle' });
   }
+}
+
+interface PracticeDifficulty {
+  section: Section;
+  settings: DifficultySettings;
+}
+
+/**
+ * Each section with its settings, in order of start time, without exact duplicates
+ * (same range and settings would be the same difficulty).
+ */
+export function uniqueDifficulties(
+  sections: readonly Section[],
+  settings: readonly DifficultySettings[],
+): PracticeDifficulty[] {
+  const seen = new Set<string>();
+  return sections
+    .map((section, i) => ({ section, settings: settings[i] }))
+    .sort((a, b) => a.section.startMs - b.section.startMs || a.section.endMs - b.section.endMs)
+    .filter((difficulty) => {
+      const key = JSON.stringify(difficulty);
+      return !seen.has(key) && seen.add(key);
+    });
+}
+
+const SETTING_LABELS: [keyof DifficultySettings, string][] = [
+  ['approachRate', 'AR'],
+  ['circleSize', 'CS'],
+  ['overallDifficulty', 'OD'],
+  ['drainRate', 'HP'],
+];
+
+/** The settings that differ from the original, e.g. "AR10 OD9"; empty when none do. */
+export function settingsLabel(settings: DifficultySettings, original: DifficultySettings): string {
+  return SETTING_LABELS.filter(([key]) => settings[key] !== original[key])
+    .map(([key, short]) => `${short}${settings[key]}`)
+    .join(' ');
 }
 
 /** The densest stretch of the map, kept inside the timeline. */
