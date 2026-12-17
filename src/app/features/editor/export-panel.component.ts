@@ -19,36 +19,59 @@ const STAGE_TEXT: Record<ExportStage, string> = {
   selector: 'app-export-panel',
   imports: [StatusMessageComponent, TrianglesComponent],
   template: `
-    @if (plan(); as p) {
-      <dl class="summary">
-        <div>
-          <!-- With several sections: which one is shown, and how many difficulties the export makes. -->
-          <dt>
-            Section
-            @if (difficultyCount() > 1) {
-              {{ activeNumber() }} of {{ difficultyCount() }}
-            }
-          </dt>
-          <dd>{{ time(p.section.startMs) }} – {{ time(p.section.endMs) }}</dd>
-        </div>
-        <div>
-          <dt>Length</dt>
-          <dd>{{ seconds((p.section.endMs - p.section.startMs) / rate()) }}</dd>
-        </div>
-        <div>
-          <dt>Objects</dt>
-          <dd>{{ p.objectCount }}</dd>
-        </div>
-        <div>
-          <dt>Audio</dt>
-          <dd>{{ time(p.audioStartMs) }} – {{ time(p.audioEndMs) }}</dd>
-        </div>
-      </dl>
-    } @else if (planError(); as message) {
-      <app-status-message kind="error" title="Nothing to export">
-        <p>{{ message }} Choose a section that contains notes.</p>
-      </app-status-message>
-    }
+    <!-- Summary packed on the left, with the export button right after it. -->
+    <div class="bar">
+      @if (plan(); as p) {
+        <dl class="summary">
+          <div>
+            <!-- With several sections: which one is shown, and how many difficulties the export makes. -->
+            <dt>
+              Section
+              @if (difficultyCount() > 1) {
+                {{ activeNumber() }} of {{ difficultyCount() }}
+              }
+            </dt>
+            <dd>{{ time(p.section.startMs) }} – {{ time(p.section.endMs) }}</dd>
+          </div>
+          <div>
+            <dt>Length</dt>
+            <dd>{{ seconds((p.section.endMs - p.section.startMs) / rate()) }}</dd>
+          </div>
+          <div>
+            <dt>Objects</dt>
+            <dd>{{ p.objectCount }}</dd>
+          </div>
+          <div>
+            <dt>Audio</dt>
+            <dd>{{ time(p.audioStartMs) }} – {{ time(p.audioEndMs) }}</dd>
+          </div>
+        </dl>
+      } @else if (planError(); as message) {
+        <app-status-message kind="error" title="Nothing to export">
+          <p>{{ message }} Choose a section that contains notes.</p>
+        </app-status-message>
+      }
+
+      <div class="actions">
+        <button type="button" class="triangle-button" [disabled]="!plan() || busy()" (click)="exportMap.emit()">
+          <app-triangles [count]="18" [seed]="11" />
+          <span class="label">{{ busy() ? 'Exporting…' : 'Export practice map' }}</span>
+        </button>
+        @if (download(); as file) {
+          <a
+            class="button download"
+            [href]="file.url"
+            [download]="file.fileName"
+            [attr.aria-label]="'Download ' + file.fileName + ' (' + megabytes(file.sizeBytes) + ' MB)'"
+            [title]="file.fileName"
+          >
+            Download .osz
+          </a>
+        }
+      </div>
+    </div>
+
+    <p class="note" [class.error]="state().status === 'error'" aria-live="polite">{{ note() }}</p>
 
     <details class="advanced">
       <summary>Audio offset</summary>
@@ -74,35 +97,12 @@ const STAGE_TEXT: Record<ExportStage, string> = {
         </p>
       </div>
     </details>
-
-    <div class="actions">
-      <button type="button" class="triangle-button" [disabled]="!plan() || busy()" (click)="exportMap.emit()">
-        <app-triangles [count]="18" [seed]="11" />
-        <span class="label">{{ busy() ? 'Exporting…' : 'Export practice map' }}</span>
-      </button>
-      @if (download(); as file) {
-        <a
-          class="button download"
-          [href]="file.url"
-          [download]="file.fileName"
-          [attr.aria-label]="'Download ' + file.fileName + ' (' + megabytes(file.sizeBytes) + ' MB)'"
-          [title]="file.fileName"
-        >
-          Download .osz
-        </a>
-      }
-    </div>
-
-    <p class="note" [class.error]="state().status === 'error'" aria-live="polite">{{ note() }}</p>
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 1rem; }
-    .summary {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-      gap: 0.75rem 1rem;
-      margin: 0;
-    }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+    .bar > app-status-message { flex: 1 1 100%; }
+    .summary { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin: 0; }
     dt { font-size: 0.8125rem; }
     dd { margin: 0.125rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
     .advanced summary { cursor: pointer; font-weight: 600; font-size: 0.875rem; }
@@ -111,8 +111,10 @@ const STAGE_TEXT: Record<ExportStage, string> = {
     .advanced input { width: 8rem; }
     .offset-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 0.75rem 1rem; }
     .help { flex: 1 1 16rem; margin: 0; font-size: 0.8125rem; line-height: 1.45; max-width: 36rem; }
-    .actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-    .download { min-height: 3rem; padding: 0.5rem 1.5rem; font-size: 1.0625rem; }
+    /* Both buttons stay together on the summary's row; smaller than the page's big buttons to fit. */
+    .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
+    .actions .triangle-button,
+    .download { min-height: 2.5rem; padding: 0.375rem 1.125rem; font-size: 0.9375rem; }
     .note { margin: -0.5rem 0 0; font-size: 0.8125rem; }
     .note.error { color: var(--danger); font-weight: 600; }
     .note:empty { display: none; }

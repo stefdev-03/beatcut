@@ -62,25 +62,28 @@ export interface SpeedStat {
       </div>
     </div>
 
-    <dl class="stats">
-      @for (stat of stats(); track stat.label) {
-        <div [class.changed]="stat.from !== stat.to">
-          <dt>{{ stat.label }}</dt>
-          <dd>
-            @if (stat.from === stat.to) {
-              {{ stat.to }}
-            } @else {
-              {{ stat.from }}<span class="arrow" aria-label="to">&gt;</span><strong>{{ stat.to }}</strong>
-              @if (stat.capped) {
-                <span class="cap">max</span>
+    <!-- Stats packed together on the left, with the reset button right after them. -->
+    <div class="footer">
+      <dl class="stats">
+        @for (stat of stats(); track stat.label) {
+          <div [class.changed]="stat.from !== stat.to" [attr.data-stat]="stat.label">
+            <dt>{{ stat.label }}</dt>
+            <dd>
+              @if (stat.from === stat.to) {
+                {{ stat.to }}
+              } @else {
+                {{ stat.from }}<span class="arrow" aria-label="to">&gt;</span><strong>{{ stat.to }}</strong>
+                @if (stat.capped) {
+                  <span class="cap">max</span>
+                }
               }
-            }
-          </dd>
-        </div>
-      }
-    </dl>
+            </dd>
+          </div>
+        }
+      </dl>
 
-    <button type="button" [disabled]="rate() === defaultRate" (click)="rate.set(defaultRate)">Reset to 1x</button>
+      <button type="button" [disabled]="rate() === defaultRate" (click)="rate.set(defaultRate)">Reset to 1x</button>
+    </div>
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 1rem; }
@@ -104,14 +107,19 @@ export interface SpeedStat {
     .number-field { display: flex; align-items: center; gap: 0.375rem; font-weight: 700; }
     .number { width: 100%; min-width: 0; font-variant-numeric: tabular-nums lining-nums; }
     .faster .number, .slower .number, .faster .name, .slower .name { color: var(--gold); }
-    .stats {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
-      gap: 0.75rem 1rem;
-      margin: 0;
-    }
+    .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2.5rem; }
+    .stats { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; margin: 0; }
+    /*
+     * Each stat is as wide as its longest usual "old > new" value (e.g. "12.0 s > 120.0 s"), so the
+     * reset button stays put while the rate changes. Only an unusually long value pushes it.
+     */
+    .stats > div { min-width: 5rem; }
+    .stats > [data-stat='BPM'] { min-width: 7.5rem; }
+    .stats > [data-stat='Length'] { min-width: 10rem; }
+    .stats > [data-stat='AR'],
+    .stats > [data-stat='OD'] { min-width: 6.75rem; }
     dt { font-size: 0.8125rem; }
-    dd { margin: 0.125rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+    dd { margin: 0.125rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
     .changed strong { color: var(--gold); }
     .arrow { padding: 0 0.375rem; }
     .cap {
@@ -122,7 +130,6 @@ export interface SpeedStat {
       color: var(--gold);
       font-size: 0.75rem;
     }
-    button { align-self: flex-start; }
     @media (max-width: 40rem) {
       .row { grid-template-columns: 1fr 6rem; }
       .name { grid-column: 1 / -1; padding-top: 0; }
