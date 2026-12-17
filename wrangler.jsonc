@@ -1,0 +1,11 @@
+// Cloudflare Workers hosting: serves the static Angular build, no server code.
+// Cloudflare builds it from GitHub on every push to main (build: `npm run build`, deploy: `npx wrangler deploy`).
+{
+  "name": "beatcut",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./dist/beatcut/browser",
+    // Unknown paths such as /map/<id> get index.html, so deep links load the app.
+    "not_found_handling": "single-page-application"
+  }
+}
