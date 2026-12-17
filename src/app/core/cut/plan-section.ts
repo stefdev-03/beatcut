@@ -24,6 +24,11 @@ export interface PlanOptions {
   tailMs?: number;
   /** Length of the song, so the audio window never runs past it. Default: no limit. */
   songLengthMs?: number;
+  /**
+   * Playback rate of the practice map. Lead-in and tail are heard at this rate, so they are
+   * multiplied by it here to stay the same length in game. Default 1.
+   */
+  rate?: number;
 }
 
 /** What a cut of a section will contain, without building the new map. */
@@ -63,8 +68,9 @@ export function planSection(
   requestedSection: Section,
   options: PlanOptions = {},
 ): SectionPlan {
-  const leadInMs = Math.max(0, options.leadInMs ?? DEFAULT_LEAD_IN_MS);
-  const tailMs = Math.max(0, options.tailMs ?? DEFAULT_TAIL_MS);
+  const rate = options.rate ?? 1;
+  const leadInMs = Math.max(0, options.leadInMs ?? DEFAULT_LEAD_IN_MS) * rate;
+  const tailMs = Math.max(0, options.tailMs ?? DEFAULT_TAIL_MS) * rate;
   const { startMs, endMs } = requestedSection;
   if (!Number.isFinite(startMs) || !Number.isFinite(endMs) || endMs <= startMs || endMs < 0) {
     throw new CutError('invalid-section', 'The section must end after it starts.');

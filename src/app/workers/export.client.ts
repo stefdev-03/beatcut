@@ -116,8 +116,12 @@ export async function exportPracticeMap(
   onProgress: (stage: ExportProgressStage) => void = () => undefined,
 ): Promise<ExportedOsz> {
   onProgress('slicing-audio');
+  // The offset is heard in game, so at another rate it covers rate times as much of the song.
   const audio = input.cuts.map((cut) =>
-    slicePcm(input.song, practiceAudioWindow(cut.audioStartMs, cut.audioEndMs, input.offsetMs)),
+    slicePcm(
+      input.song,
+      practiceAudioWindow(cut.audioStartMs, cut.audioEndMs, (input.offsetMs ?? 0) * cut.rate),
+    ),
   );
   const job = createExportJob({
     files: input.files,

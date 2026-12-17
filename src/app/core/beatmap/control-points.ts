@@ -42,21 +42,27 @@ export function copyControlPoint(point: ControlPoint): ControlPoint {
 }
 
 /**
- * Copies every control point whose time passes `include`, moved by `offset` ms, into `target`.
+ * Copies every control point whose time passes `include` into `target`, at `moveTime(time)`.
+ * `rate` divides red point beat lengths (a map sped up 1.5x has beats 1.5x shorter).
  * Points are added in time order; the library drops ones that change nothing.
  */
 export function copyControlPointsInto(
   target: ControlPointInfo,
   source: ControlPointInfo,
   include: (time: number) => boolean,
-  offset = 0,
+  moveTime: (time: number) => number = (time) => time,
+  rate = 1,
 ): ControlPointInfo {
   for (const group of source.groups) {
     if (!include(group.startTime)) {
       continue;
     }
     for (const point of group.controlPoints) {
-      target.add(copyControlPoint(point), group.startTime + offset);
+      const copy = copyControlPoint(point);
+      if (copy instanceof TimingPoint && rate !== 1) {
+        copy.beatLengthUnlimited /= rate;
+      }
+      target.add(copy, moveTime(group.startTime));
     }
   }
   return target;

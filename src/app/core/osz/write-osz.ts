@@ -1,5 +1,7 @@
 import { zipSync, Zippable } from 'fflate';
 import { encodeWav } from '../audio/encode-wav';
+import { timeStretch } from '../audio/time-stretch';
+import { formatRate } from '../difficulty/rate';
 import { CutResult, serializeCut } from '../cut/cut-beatmap';
 import { Section } from '../cut/expand-section';
 import { formatClock } from '../time-format';
@@ -108,10 +110,20 @@ export function sanitizeFileName(name: string, fallback = 'beatmap'): string {
   return clean || fallback;
 }
 
-/** "<Artist> - <Title> (Practice mm-ss to mm-ss).osz", with every range when there are several. */
-export function practiceOszFileName(artist: string, title: string, sections: readonly Section[]): string {
+/** A section of the export with the rate it is played at (1 when left out). */
+export type RatedSection = Section & { rate?: number };
+
+/**
+ * "<Artist> - <Title> (Practice mm-ss to mm-ss).osz", with every range when there are several
+ * and the rate after a range that isn't played at 1x ("01-38 to 03-23 1.5x").
+ */
+export function practiceOszFileName(artist: string, title: string, sections: readonly RatedSection[]): string {
   const ranges = sections
-    .map((section) => `${formatClock(section.startMs, '-')} to ${formatClock(section.endMs, '-')}`)
+    .map((section) => {
+      const range = `${formatClock(section.startMs, '-')} to ${formatClock(section.endMs, '-')}`;
+      const rate = section.rate ?? 1;
+      return rate === 1 ? range : `${range} ${formatRate(rate)}`;
+    })
     .join(', ');
   return `${sanitizeFileName(`${artist} - ${title} (Practice ${ranges})`)}.osz`;
 }
@@ -129,8 +141,10 @@ export interface JobDifficulty {
   osuFileName: string;
   osuText: string;
   audioFileName: string;
-  /** Sliced song, already faded. Its buffers are transferred to the worker. */
+  /** Sliced song, already faded, in original speed. Its buffers are transferred to the worker. */
   audio: JobAudio;
+  /** Playback rate: the audio is stretched by it (pitch kept) before encoding. */
+  rate: number;
 }
 
 /** Everything the export worker needs to build the practice .osz. */
@@ -162,6 +176,7 @@ export function createExportJob(input: ExportJobInput): ExportJob {
     osuText: serializeCut(cut),
     audioFileName: cut.beatmap.general.audioFilename,
     audio: input.audio[i],
+    rate: cut.rate,
   }));
   const assets: OszEntries = {};
   for (const cut of cuts) {
@@ -186,29 +201,37 @@ export function createExportJob(input: ExportJobInput): ExportJob {
     oszFileName: practiceOszFileName(
       artist,
       title,
-      cuts.map((cut) => cut.section),
+      cuts.map((cut) => ({ ...cut.section, rate: cut.rate })),
     ),
     difficulties,
     assets,
   };
 }
 
-export type ExportStage = 'encoding-audio' | 'packaging';
+export type ExportStage = 'changing-speed' | 'encoding-audio' | 'packaging';
 
 /**
- * Builds the practice .osz from a job: encodes the WAV, then zips it with the .osu and assets.
+ * Builds the practice .osz from a job: changes the speed of the audio where a rate is set,
+ * encodes the WAV, then zips it with the .osu and assets.
  * Runs inside the export worker (or on the main thread as a fallback).
  */
 export function buildPracticeOsz(
   job: ExportJob,
   onStage: (stage: ExportStage) => void = () => undefined,
 ): Uint8Array {
+  const audio = job.difficulties.map((difficulty) => difficulty.audio);
+  if (job.difficulties.some((difficulty) => difficulty.rate !== 1)) {
+    onStage('changing-speed');
+    job.difficulties.forEach((difficulty, i) => {
+      audio[i] = difficulty.rate === 1 ? difficulty.audio : timeStretch(difficulty.audio, difficulty.rate);
+    });
+  }
   onStage('encoding-audio');
   const entries: OszEntries = { ...job.assets };
   const encoder = new TextEncoder();
-  for (const difficulty of job.difficulties) {
-    entries[difficulty.audioFileName] = encodeWav(difficulty.audio);
-  }
+  job.difficulties.forEach((difficulty, i) => {
+    entries[difficulty.audioFileName] = encodeWav(audio[i]);
+  });
   onStage('packaging');
   for (const difficulty of job.difficulties) {
     entries[difficulty.osuFileName] = encoder.encode(difficulty.osuText);

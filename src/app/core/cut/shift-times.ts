@@ -7,34 +7,56 @@ export interface TimeWindow {
   endMs: number;
 }
 
-const inside = (time: number, window: TimeWindow) => time >= window.startMs && time <= window.endMs;
-
-/** All control points moved by `offset` ms (new objects; the input is not changed). */
-export function shiftControlPoints(source: ControlPointInfo, offset: number): ControlPointInfo {
-  return copyControlPointsInto(new ControlPointInfo(), source, () => true, offset);
+/**
+ * How times of the original map become times of the cut map: moved by `shift` ms, then divided
+ * by `rate` (1.5 = 1.5x speed). At a rate other than 1 the result is rounded to whole ms.
+ */
+export interface TimeTransform {
+  shift: number;
+  rate: number;
 }
 
-/** Breaks that lie fully inside `window`, moved by `offset` ms. Other breaks are dropped. */
+export function transformTime(time: number, { shift, rate }: TimeTransform): number {
+  return rate === 1 ? time + shift : Math.round((time + shift) / rate);
+}
+
+const inside = (time: number, window: TimeWindow) => time >= window.startMs && time <= window.endMs;
+
+/** All control points moved (and beat lengths scaled) by `transform`. New objects; the input is not changed. */
+export function shiftControlPoints(source: ControlPointInfo, transform: TimeTransform): ControlPointInfo {
+  return copyControlPointsInto(
+    new ControlPointInfo(),
+    source,
+    () => true,
+    (time) => transformTime(time, transform),
+    transform.rate,
+  );
+}
+
+/** Breaks that lie fully inside `window`, moved by `transform`. Other breaks are dropped. */
 export function shiftBreaks(
   breaks: readonly BeatmapBreakEvent[],
   window: TimeWindow,
-  offset: number,
+  transform: TimeTransform,
 ): BeatmapBreakEvent[] {
   return breaks
     .filter((b) => inside(b.startTime, window) && inside(b.endTime, window))
-    .map((b) => new BeatmapBreakEvent(b.startTime + offset, b.endTime + offset));
+    .map(
+      (b) =>
+        new BeatmapBreakEvent(transformTime(b.startTime, transform), transformTime(b.endTime, transform)),
+    );
 }
 
-/** Bookmarks inside `window`, moved by `offset` ms. Other bookmarks are dropped. */
+/** Bookmarks inside `window`, moved by `transform`. Other bookmarks are dropped. */
 export function shiftBookmarks(
   bookmarks: readonly number[],
   window: TimeWindow,
-  offset: number,
+  transform: TimeTransform,
 ): number[] {
-  return bookmarks.filter((time) => inside(time, window)).map((time) => time + offset);
+  return bookmarks.filter((time) => inside(time, window)).map((time) => transformTime(time, transform));
 }
 
-/** The preview time moved by `offset` ms if it lies inside `window`, else 0. */
-export function shiftPreviewTime(previewTime: number, window: TimeWindow, offset: number): number {
-  return inside(previewTime, window) ? previewTime + offset : 0;
+/** The preview time moved by `transform` if it lies inside `window`, else 0. */
+export function shiftPreviewTime(previewTime: number, window: TimeWindow, transform: TimeTransform): number {
+  return inside(previewTime, window) ? transformTime(previewTime, transform) : 0;
 }

@@ -3,7 +3,8 @@ import { ParsedBeatmap } from '../beatmap/parse';
 import { rewriteHitObjectLine } from '../beatmap/hit-object-lines';
 import { serializeBeatmap } from '../beatmap/serialize';
 import { isSpinner } from '../beatmap/timing';
-import { applySettings, DifficultySettings } from '../difficulty/apply-settings';
+import { applySettings, DifficultySettings, readSettings } from '../difficulty/apply-settings';
+import { formatRate, settingsAtRate } from '../difficulty/rate';
 import { formatClock } from '../time-format';
 import { carryTiming } from './carry-timing';
 import { Section } from './expand-section';
@@ -13,7 +14,9 @@ import {
   shiftBreaks,
   shiftControlPoints,
   shiftPreviewTime,
+  TimeTransform,
   TimeWindow,
+  transformTime,
 } from './shift-times';
 
 export type { Section } from './expand-section';
@@ -31,8 +34,17 @@ export interface CutOptions {
   tailMs?: number;
   /** Length of the decoded audio, so the audio window never runs past the song. */
   songLengthMs?: number;
-  /** AR / CS / OD / HP to apply. Missing values keep the original. */
+  /**
+   * AR / CS / OD / HP to apply, as values at 1x speed (AR and OD are converted for `rate`).
+   * Missing values keep the original.
+   */
   settings?: Partial<DifficultySettings>;
+  /**
+   * Playback rate, 1.5 = 1.5x speed. Every time and beat length is divided by it, AR and OD are
+   * converted so approach time and hit windows shrink or grow the same way, and lead-in and tail
+   * stay as long as asked in game. The audio has to be stretched by the same rate. Default 1.
+   */
+  rate?: number;
   /** Name of the practice audio file the map plays. Default "practice.wav". */
   audioFileName?: string;
   /** Extra text for the difficulty name, e.g. "AR10 OD9" (see practiceVersion). */
@@ -60,6 +72,8 @@ export interface CutResult {
   audioStartMs: number;
   audioEndMs: number;
   objectCount: number;
+  /** Playback rate of the cut map; the audio window must be stretched by it. */
+  rate: number;
 }
 
 /**
@@ -75,12 +89,16 @@ export function cutBeatmap(
 
   // 1-3. Expand the section so sliders and spinners stay whole, keep the objects that start
   // inside it, and choose the audio window (lead-in before, a short tail after the last object).
-  const plan = planSection(objectSpans(original), requestedSection, options);
+  const plan = planSection(objectSpans(original), requestedSection, { ...options, rate: options.rate ?? 1 });
   const { section, keptIndexes, firstObjectMs, audioStartMs, audioEndMs } = plan;
   // Every time moves by -audioStartMs. Files older than v5 also get osu!'s 24 ms early-format
   // offset, because the cut map is written as v14, where osu! no longer adds it.
   const formatOffset = original.fileFormat < 5 ? EARLY_FORMAT_OFFSET_MS : 0;
-  const shift = formatOffset - audioStartMs;
+  const rate = options.rate ?? 1;
+  if (!(rate > 0) || !Number.isFinite(rate)) {
+    throw new RangeError('The rate must be a positive number.');
+  }
+  const transform: TimeTransform = { shift: formatOffset - audioStartMs, rate };
   const audioWindow: TimeWindow = { startMs: audioStartMs, endMs: audioEndMs };
 
   // 4. Carry over timing, then 5. shift it.
@@ -91,13 +109,19 @@ export function cutBeatmap(
 
   const beatmap = original.clone();
   beatmap.fileFormat = OUTPUT_FILE_FORMAT;
-  beatmap.controlPoints = shiftControlPoints(carried.controlPoints, shift);
+  beatmap.controlPoints = shiftControlPoints(carried.controlPoints, transform);
   // 8. Difficulty settings.
-  beatmap.difficulty = applySettings(original.difficulty, options.settings ?? {});
+  // At 1x, settings left out keep the file's exact value (not rounded to 0.1).
+  beatmap.difficulty = applySettings(
+    original.difficulty,
+    rate === 1
+      ? (options.settings ?? {})
+      : settingsAtRate({ ...readSettings(original.difficulty), ...options.settings }, rate),
+  );
 
   // 3 + 5. Kept objects, shifted, first one starts a new combo.
   beatmap.hitObjects = keptIndexes.map((index, i) =>
-    shiftObject(original.hitObjects[index], shift, i === 0),
+    shiftObject(original.hitObjects[index], transform, i === 0),
   );
   for (const object of beatmap.hitObjects) {
     // Recalculate slider lengths/ticks against the new timing.
@@ -105,13 +129,18 @@ export function cutBeatmap(
   }
 
   // 6. Events: breaks inside the section only, no storyboard or video, keep the background.
-  beatmap.events.breaks = shiftBreaks(original.events.breaks, section, shift);
+  beatmap.events.breaks = shiftBreaks(original.events.breaks, section, transform);
   beatmap.events.storyboard = null;
-  beatmap.general.previewTime = shiftPreviewTime(original.general.previewTime, audioWindow, shift);
-  beatmap.editor.bookmarks = shiftBookmarks(original.editor.bookmarks, audioWindow, shift);
+  beatmap.general.previewTime = shiftPreviewTime(original.general.previewTime, audioWindow, transform);
+  beatmap.editor.bookmarks = shiftBookmarks(original.editor.bookmarks, audioWindow, transform);
 
   // 7. Metadata so the export can never overwrite the original map.
-  beatmap.metadata.version = practiceVersion(original.metadata.version, section, options.versionLabel);
+  beatmap.metadata.version = practiceVersion(
+    original.metadata.version,
+    section,
+    options.versionLabel,
+    rate,
+  );
   beatmap.metadata.beatmapId = 0;
   beatmap.metadata.beatmapSetId = -1;
   if (!beatmap.metadata.tags.some((tag) => tag.toLowerCase() === PRACTICE_TAG)) {
@@ -136,6 +165,7 @@ export function cutBeatmap(
     audioStartMs,
     audioEndMs,
     objectCount: plan.objectCount,
+    rate,
   };
 }
 
@@ -144,17 +174,21 @@ export function serializeCut(result: CutResult): string {
   return serializeBeatmap(result.beatmap, result.hitObjectLines);
 }
 
-/** "<version> [Practice mm:ss–mm:ss]", or "<version> [Practice mm:ss–mm:ss <label>]". */
-export function practiceVersion(version: string, section: Section, label = ''): string {
+/**
+ * "<version> [Practice mm:ss–mm:ss]", with the rate and a label after the range when given:
+ * "<version> [Practice mm:ss–mm:ss 1.5x AR10]".
+ */
+export function practiceVersion(version: string, section: Section, label = '', rate = 1): string {
   const range = `${formatClock(section.startMs)}–${formatClock(section.endMs)}`;
-  return `${version} [Practice ${range}${label.trim() ? ` ${label.trim()}` : ''}]`;
+  const extras = [rate !== 1 ? formatRate(rate) : '', label.trim()].filter(Boolean);
+  return `${version} [Practice ${[range, ...extras].join(' ')}]`;
 }
 
-function shiftObject(object: HitObject, shift: number, newCombo: boolean): HitObject {
+function shiftObject(object: HitObject, transform: TimeTransform, newCombo: boolean): HitObject {
   const copy = object.clone();
-  copy.startTime = object.startTime + shift;
+  copy.startTime = transformTime(object.startTime, transform);
   if (isSpinner(copy) && isSpinner(object)) {
-    copy.endTime = object.endTime + shift;
+    copy.endTime = transformTime(object.endTime, transform);
   }
   if (newCombo) {
     copy.hitType |= HitType.NewCombo;

@@ -100,6 +100,12 @@ describe('file names', () => {
     expect(
       practiceOszFileName('Camellia', 'Flamewall?', [{ startMs: 98_658, endMs: 203_478 }]),
     ).toBe('Camellia - Flamewall- (Practice 01-38 to 03-23).osz');
+    expect(
+      practiceOszFileName('Camellia', 'Flamewall', [
+        { startMs: 98_658, endMs: 203_478, rate: 1.5 },
+        { startMs: 0, endMs: 10_000 },
+      ]),
+    ).toBe('Camellia - Flamewall (Practice 01-38 to 03-23 1.5x, 00-00 to 00-10).osz');
   });
 
   it('names the .osu like osu! does, without the colons of the practice version', () => {

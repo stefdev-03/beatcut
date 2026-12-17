@@ -6,6 +6,9 @@ import { EditorStore, MAX_LEAD_IN_MS, MAX_OFFSET_MS, MIN_SECTION_MS } from './ed
 import { ExportPanelComponent } from './export-panel.component';
 import { SectionInputsComponent } from './section-inputs.component';
 import { SectionTimelineComponent } from './section-timeline.component';
+import { SpeedSettingsComponent, SpeedStat } from './speed-settings.component';
+import { approachRateAtRate, overallDifficultyAtRate } from '../../core/difficulty/rate';
+import { SETTING_MAX } from '../../core/difficulty/apply-settings';
 
 @Component({
   selector: 'app-editor-page',
@@ -15,6 +18,7 @@ import { SectionTimelineComponent } from './section-timeline.component';
     SectionTimelineComponent,
     SectionInputsComponent,
     DifficultySettingsComponent,
+    SpeedSettingsComponent,
     ExportPanelComponent,
   ],
   providers: [EditorStore],
@@ -129,9 +133,29 @@ import { SectionTimelineComponent } from './section-timeline.component';
               }
             </div>
             <app-difficulty-settings
-              [settings]="store.settings()"
-              (settingsChange)="store.setSettings($event)"
-              [original]="s.originalSettings"
+              [settings]="store.writtenSettings()"
+              (settingsChange)="store.setWrittenSettings($event)"
+              [original]="store.originalAtRate() ?? s.originalSettings"
+              (reset)="store.resetSettings()"
+            />
+          </section>
+
+          <section class="panel" aria-labelledby="speed-heading">
+            <div class="section-head">
+              <h2 id="speed-heading">
+                Speed
+                @if (store.sections().length > 1) {
+                  <span class="sr-only">for section {{ store.activeIndex() + 1 }}</span>
+                }
+              </h2>
+              @if (store.sections().length > 1) {
+                <span class="tool active badge" aria-hidden="true">{{ store.activeIndex() + 1 }}</span>
+              }
+            </div>
+            <app-speed-settings
+              [rate]="store.rate()"
+              (rateChange)="store.setRate($event)"
+              [stats]="speedStats()"
             />
           </section>
 
@@ -142,6 +166,7 @@ import { SectionTimelineComponent } from './section-timeline.component';
               [planError]="planError()"
               [difficultyCount]="store.sections().length"
               [activeNumber]="store.activeIndex() + 1"
+              [rate]="store.rate()"
               [state]="store.exportState()"
               [stale]="stale()"
               [offsetMs]="store.offsetMs()"
@@ -253,6 +278,38 @@ export class EditorPageComponent {
     return state.status === 'error' ? state.message : '';
   });
 
+  /** What the rate of the edited section does to BPM, length, AR and OD. */
+  protected readonly speedStats = computed<SpeedStat[]>(() => {
+    const rate = this.store.rate();
+    const settings = this.store.settings();
+    const written = this.store.writtenSettings();
+    const bpm = this.store.bpm();
+    const plan = this.activePlan();
+    const stats: SpeedStat[] = [];
+    if (bpm !== null) {
+      stats.push({ label: 'BPM', from: formatBpm(bpm), to: formatBpm(bpm * rate) });
+    }
+    if (plan) {
+      const length = plan.section.endMs - plan.section.startMs;
+      stats.push({ label: 'Length', from: seconds(length), to: seconds(length / rate) });
+    }
+    stats.push(
+      {
+        label: 'AR',
+        from: decimal(settings.approachRate),
+        to: decimal(written.approachRate),
+        capped: approachRateAtRate(settings.approachRate, rate) > SETTING_MAX + 0.05,
+      },
+      {
+        label: 'OD',
+        from: decimal(settings.overallDifficulty),
+        to: decimal(written.overallDifficulty),
+        capped: overallDifficultyAtRate(settings.overallDifficulty, rate) > SETTING_MAX + 0.05,
+      },
+    );
+    return stats;
+  });
+
   /** Star rating with two decimals, or null when the difficulty has none. */
   protected readonly stars = computed(() => {
     const rating = this.store.session()?.difficulty.starRating;
@@ -277,4 +334,17 @@ export class EditorPageComponent {
       onCleanup(() => URL.revokeObjectURL(url));
     });
   }
+}
+
+function formatBpm(bpm: number): string {
+  return String(Math.round(bpm * 10) / 10);
+}
+
+function seconds(ms: number): string {
+  return `${(ms / 1000).toFixed(1)} s`;
+}
+
+/** One decimal at most: 9.67 → "9.7", 8 → "8". */
+function decimal(value: number): string {
+  return String(Math.round(value * 10) / 10);
 }

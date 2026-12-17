@@ -125,6 +125,47 @@ describe('EditorStore', () => {
     expect(store.sectionSettings()).toEqual([{ ...original, circleSize: 6 }]);
   });
 
+  it('keeps a rate for each section and converts AR / OD for it', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    expect(store.rate()).toBe(1);
+    expect(store.bpm()).toBe(120);
+
+    store.setRate(1.5);
+    expect(store.rate()).toBe(1.5);
+    // AR 9 at 1.5x = 10.33 (written as 10), OD 8 = 9.78. CS and HP stay.
+    expect(store.writtenSettings()).toEqual({ approachRate: 10, circleSize: 4, overallDifficulty: 9.8, drainRate: 5 });
+    expect(store.settings().approachRate).toBe(9);
+
+    // The lead-in is heard at 1.5x, so it covers 1.5x as much of the song.
+    store.setSection({ startMs: 4000, endMs: 13000 });
+    store.leadInMs.set(1000);
+    const state = store.plan();
+    expect(state?.ok && state.plan.audioStartMs).toBe(2500);
+
+    // Setting a shown value stores the 1x value behind it; the other values keep theirs.
+    store.setRate(1.2);
+    expect(store.writtenSettings().approachRate).toBe(9.7);
+    store.setWrittenSettings({ ...store.writtenSettings(), approachRate: 8 });
+    expect(store.writtenSettings()).toEqual({ approachRate: 8, circleSize: 4, overallDifficulty: 8.9, drainRate: 5 });
+    expect(store.settings().overallDifficulty).toBe(8);
+    // AR 8 = 750 ms at 1.2x, so 900 ms at 1x = AR 7.
+    expect(store.settings().approachRate).toBeCloseTo(7);
+    store.resetSettings();
+    expect(store.settings().approachRate).toBe(9);
+
+    // A new section starts at the rate of the one being edited; each keeps its own.
+    store.addSection();
+    expect(store.rate()).toBe(1.2);
+    store.setRate(0.5);
+    store.selectSection(0);
+    expect(store.rate()).toBe(1.2);
+    store.removeSection(0);
+    expect(store.sectionRates()).toEqual([0.5]);
+    store.setRate(9);
+    expect(store.rate()).toBe(2);
+  });
+
   it('labels changed settings and keeps same-range sections with other settings', () => {
     const original = { approachRate: 9, circleSize: 4, overallDifficulty: 8, drainRate: 5 };
     expect(settingsLabel(original, original)).toBe('');
@@ -134,9 +175,14 @@ describe('EditorStore', () => {
     expect(
       uniqueDifficulties([{ startMs: 5000, endMs: 6000 }, range, range, range], [original, original, harder, original]),
     ).toEqual([
-      { section: range, settings: original },
-      { section: range, settings: harder },
-      { section: { startMs: 5000, endMs: 6000 }, settings: original },
+      { section: range, settings: original, rate: 1 },
+      { section: range, settings: harder, rate: 1 },
+      { section: { startMs: 5000, endMs: 6000 }, settings: original, rate: 1 },
+    ]);
+    // The same range at another speed is another difficulty.
+    expect(uniqueDifficulties([range, range], [original, original], [1, 1.5])).toEqual([
+      { section: range, settings: original, rate: 1 },
+      { section: range, settings: original, rate: 1.5 },
     ]);
   });
 

@@ -164,6 +164,86 @@ describe('cutBeatmap — timing carry-over', () => {
   });
 });
 
+describe('cutBeatmap — playback rate', () => {
+  // Section 3500-13000 at 2x with a 1000 ms lead-in: the lead-in covers 2000 ms of the song, so
+  // the audio starts at 1500, and every time becomes (t - 1500) / 2.
+  const { result, text, lines, reparsed } = cut(
+    constant(),
+    { startMs: 3500, endMs: 13000 },
+    { leadInMs: 1000, rate: 2 },
+  );
+
+  it('keeps lead-in and tail as long in game as asked', () => {
+    expect(result.rate).toBe(2);
+    expect(result.audioStartMs).toBe(1500);
+    // The 1000 ms tail covers 2000 ms of the song.
+    expect(result.audioEndMs).toBe(15000);
+  });
+
+  it('divides object, break, preview and bookmark times by the rate', () => {
+    expect(sectionLines(text, 'HitObjects')).toEqual([
+      '256,192,1250,12,0,1750,0:0:0:0:',
+      '256,192,5250,5,0,0:0:0:0:',
+    ]);
+    expect(reparsed.events.breaks.map((b) => [b.startTime, b.endTime])).toEqual([[2250, 4750]]);
+    expect(reparsed.general.previewTime).toBe(1750);
+    expect(reparsed.editor.bookmarks).toEqual([2250]);
+  });
+
+  it('divides beat lengths by the rate and keeps the beat grid', () => {
+    // Original bar line at 3000 (from the red point at 1000, 4 x 500 ms) -> 750, 250 ms per beat.
+    expect(sectionLines(text, 'TimingPoints')).toEqual(['750,250,4,2,0,60,1,0']);
+  });
+
+  it('converts AR and OD for the rate, clamped to 10, and keeps CS and HP', () => {
+    expect(readSettings(reparsed.difficulty)).toEqual({
+      approachRate: 10,
+      circleSize: 4,
+      overallDifficulty: 10,
+      drainRate: 5,
+    });
+    const slower = cutBeatmap(constant(), { startMs: 3500, endMs: 13000 }, { rate: 0.75, settings: { circleSize: 5 } });
+    // AR 9 = 600 ms -> 800 ms = AR 7.7; OD 8 = 32 ms -> 42.67 ms = OD 6.2.
+    expect(readSettings(slower.beatmap.difficulty)).toEqual({
+      approachRate: 7.7,
+      circleSize: 5,
+      overallDifficulty: 6.2,
+      drainRate: 5,
+    });
+  });
+
+  it('puts the rate in the difficulty name', () => {
+    expect(lines).toContain('Version:Hard [Practice 00:03–00:13 2x]');
+    const labelled = cutBeatmap(constant(), { startMs: 3500, endMs: 13000 }, { rate: 0.75, versionLabel: 'CS5' });
+    expect(labelled.beatmap.metadata.version).toBe('Hard [Practice 00:03–00:13 0.75x CS5]');
+  });
+
+  it('keeps every object in sync with tempo and SV changes: new end = (end - audio start) / rate', () => {
+    const source = variable();
+    for (const rate of [0.5, 0.85, 1.3, 2]) {
+      for (const [startMs, endMs] of [
+        [2000, 3000],
+        [6900, 9600],
+        [4000, 11000],
+      ]) {
+        const { result, reparsed } = cut(source, { startMs, endMs }, { leadInMs: 1000, rate });
+        const expected = source.beatmap.hitObjects
+          .filter((o) => o.startTime >= result.section.startMs && o.startTime <= result.section.endMs)
+          .map((o) => (objectEndTime(source.beatmap, o) - result.audioStartMs) / rate);
+        const label = `${rate}x section ${startMs}-${endMs}`;
+        const ends = endTimes(reparsed);
+        expect(ends.length, label).toBe(expected.length);
+        // Times are whole milliseconds, so each may be off by up to 1 ms.
+        ends.forEach((end, i) => expect(Math.abs(end - expected[i]), label).toBeLessThanOrEqual(1));
+      }
+    }
+  });
+
+  it('rejects rates that are not positive', () => {
+    expect(() => cutBeatmap(constant(), { startMs: 3500, endMs: 13000 }, { rate: 0 })).toThrow(RangeError);
+  });
+});
+
 describe('cutBeatmap — map cleanup', () => {
   const source = constant();
   const before = serializeBeatmap(source.beatmap, source.hitObjectLines);

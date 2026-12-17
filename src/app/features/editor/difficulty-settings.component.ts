@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model } from '@angular/core';
+import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
 import {
   clampSetting,
   DifficultySettings,
@@ -64,7 +64,7 @@ const ROWS: readonly SettingRow[] = [
         </div>
       }
     </div>
-    <button type="button" [disabled]="!changed()" (click)="reset()">Reset to original</button>
+    <button type="button" [disabled]="!changed()" (click)="resetToOriginal()">Reset to original</button>
   `,
   styles: `
     .rows { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
@@ -103,6 +103,11 @@ export class DifficultySettingsComponent {
   readonly settings = model.required<DifficultySettings>();
   /** The difficulty's own values, for "was …" and reset. */
   readonly original = input.required<DifficultySettings>();
+  /**
+   * Emitted by "Reset to original", after `settings` is set to `original`. Lets the parent reset
+   * the values behind the shown ones (e.g. the 1x settings when a speed change converts them).
+   */
+  readonly reset = output<void>();
 
   protected readonly rows = ROWS;
   protected readonly min = SETTING_MIN;
@@ -145,7 +150,8 @@ export class DifficultySettingsComponent {
     this.set(key, clean);
   }
 
-  protected reset(): void {
+  protected resetToOriginal(): void {
     this.settings.set({ ...this.original() });
+    this.reset.emit();
   }
 }

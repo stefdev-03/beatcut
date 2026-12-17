@@ -9,6 +9,7 @@ const STAGE_TEXT: Record<ExportStage, string> = {
   'decoding-audio': 'Decoding the song…',
   cutting: 'Cutting the map…',
   'slicing-audio': 'Cutting the audio…',
+  'changing-speed': 'Changing the speed…',
   'encoding-audio': 'Encoding WAV…',
   packaging: 'Packaging .osz…',
 };
@@ -32,7 +33,7 @@ const STAGE_TEXT: Record<ExportStage, string> = {
         </div>
         <div>
           <dt>Length</dt>
-          <dd>{{ seconds(p.section.endMs - p.section.startMs) }}</dd>
+          <dd>{{ seconds((p.section.endMs - p.section.startMs) / rate()) }}</dd>
         </div>
         <div>
           <dt>Objects</dt>
@@ -125,6 +126,8 @@ export class ExportPanelComponent {
   readonly difficultyCount = input(1);
   /** Number (from 1) of the section the summary shows. */
   readonly activeNumber = input(1);
+  /** Playback rate of the section shown; the length is the one heard in game. */
+  readonly rate = input(1);
   readonly state = input.required<ExportState>();
   /** True when the finished export was made with different inputs than the current ones. */
   readonly stale = input(false);
