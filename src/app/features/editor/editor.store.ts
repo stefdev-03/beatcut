@@ -113,6 +113,10 @@ export class EditorStore implements OnDestroy {
     const at = state?.ok ? state.plan.firstObjectMs : this.section().startMs;
     return 60_000 / beatLengthAt(session.parsed.beatmap.controlPoints, at);
   });
+  /** While true, AR / CS / OD / HP changes apply to every section, and new sections copy them. */
+  readonly settingsLocked = signal(false);
+  /** While true, speed changes apply to every section, and new sections copy it. */
+  readonly rateLocked = signal(false);
   /** Global audio offset (± ms), remembered across maps. */
   readonly offsetMs = signal(readStoredOffset());
 
@@ -194,6 +198,8 @@ export class EditorStore implements OnDestroy {
       this.leadInMs.set(DEFAULT_LEAD_IN_MS);
       this.sections.set([defaultSection(startTimes, session.timelineEndMs)]);
       this.activeIndex.set(0);
+      this.settingsLocked.set(false);
+      this.rateLocked.set(false);
       this.session.set(session);
       this.loadState.set({ status: 'ready' });
     } catch (error) {
@@ -211,10 +217,33 @@ export class EditorStore implements OnDestroy {
     this.sections.update((sections) => sections.map((s, i) => (i === index ? section : s)));
   }
 
-  /** Replaces the settings of the section being edited. */
+  /** Replaces the settings of the section being edited, or of every section while locked. */
   setSettings(settings: DifficultySettings): void {
     const index = this.activeIndex();
-    this.sectionSettings.update((all) => all.map((s, i) => (i === index ? settings : s)));
+    const locked = this.settingsLocked();
+    this.sectionSettings.update((all) => all.map((s, i) => (locked || i === index ? { ...settings } : s)));
+  }
+
+  /**
+   * Locks or unlocks the settings. Locking gives every section the settings of the one being
+   * edited; unlocking keeps them, and each section can then be changed on its own again.
+   */
+  setSettingsLocked(locked: boolean): void {
+    this.settingsLocked.set(locked);
+    if (locked) {
+      this.setSettings(this.settings());
+    }
+  }
+
+  /**
+   * Locks or unlocks the speed. Locking gives every section the rate of the one being edited;
+   * unlocking keeps it, and each section can then be changed on its own again.
+   */
+  setRateLocked(locked: boolean): void {
+    this.rateLocked.set(locked);
+    if (locked) {
+      this.setRate(this.rate());
+    }
   }
 
   /**
@@ -235,12 +264,13 @@ export class EditorStore implements OnDestroy {
     this.setSettings(settings);
   }
 
-  /** Sets the playback rate of the section being edited (clamped to 0.1-2). */
+  /** Sets the playback rate of the section being edited, or of every section while locked (clamped to 0.1-2). */
   setRate(rate: number): void {
     const clean = clampRate(rate);
     if (clean === null) return;
     const index = this.activeIndex();
-    this.sectionRates.update((all) => all.map((r, i) => (i === index ? clean : r)));
+    const locked = this.rateLocked();
+    this.sectionRates.update((all) => all.map((r, i) => (locked || i === index ? clean : r)));
   }
 
   selectSection(index: number): void {
@@ -251,8 +281,8 @@ export class EditorStore implements OnDestroy {
 
   /**
    * Adds a section as long as the one being edited, in the first free spot: right after it,
-   * right before it, then next to any other section. Its settings start at the original values,
-   * and its rate at the rate of the section being edited.
+   * right before it, then next to any other section. Its settings start at the original values
+   * (or the shared ones while locked), and its rate at the rate of the section being edited.
    * Then edits it.
    */
   addSection(): void {
@@ -278,7 +308,8 @@ export class EditorStore implements OnDestroy {
     // With no free spot, it goes right after (it may overlap; the player moves it).
     const start = candidates.find(fits) ?? Math.max(0, Math.min(endMs, end - length));
     this.sections.set([...sections, { startMs: start, endMs: Math.min(end, start + length) }]);
-    this.sectionSettings.update((all) => [...all, { ...session.originalSettings }]);
+    const settings = this.settingsLocked() ? this.settings() : session.originalSettings;
+    this.sectionSettings.update((all) => [...all, { ...settings }]);
     this.sectionRates.update((all) => [...all, this.rate()]);
     this.activeIndex.set(sections.length);
   }
@@ -307,7 +338,7 @@ export class EditorStore implements OnDestroy {
     }
   }
 
-  /** Puts the settings of the section being edited back to the original values. */
+  /** Puts the settings of the section being edited (every section while locked) back to the original values. */
   resetSettings(): void {
     const session = this.session();
     if (session) {

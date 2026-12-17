@@ -166,6 +166,56 @@ describe('EditorStore', () => {
     expect(store.rate()).toBe(2);
   });
 
+  it('shares settings across sections while locked', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    const original = store.settings();
+    store.addSection();
+    store.setSettings({ ...original, circleSize: 6 });
+
+    // Locking copies the edited section's settings to every section.
+    store.setSettingsLocked(true);
+    expect(store.sectionSettings()).toEqual([
+      { ...original, circleSize: 6 },
+      { ...original, circleSize: 6 },
+    ]);
+    // Changes and resets apply to all; new sections start with the shared values.
+    store.setSettings({ ...original, circleSize: 6, approachRate: 10 });
+    store.addSection();
+    expect(store.settings()).toEqual({ ...original, circleSize: 6, approachRate: 10 });
+    expect(new Set(store.sectionSettings().map((s) => JSON.stringify(s))).size).toBe(1);
+    store.resetSettings();
+    expect(store.sectionSettings()).toEqual([original, original, original]);
+
+    // Unlocking keeps the shared values; each section can then change on its own.
+    store.setSettings({ ...original, drainRate: 7 });
+    store.setSettingsLocked(false);
+    store.setSettings({ ...original, drainRate: 2 });
+    expect(store.sectionSettings().map((s) => s.drainRate)).toEqual([7, 7, 2]);
+    store.addSection();
+    expect(store.settings()).toEqual(original);
+  });
+
+  it('shares the speed across sections while locked', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    store.addSection();
+    store.setRate(1.5);
+    store.selectSection(0);
+
+    store.setRateLocked(true);
+    expect(store.sectionRates()).toEqual([1, 1]);
+    store.setRate(1.25);
+    store.addSection();
+    expect(store.sectionRates()).toEqual([1.25, 1.25, 1.25]);
+
+    store.setRateLocked(false);
+    store.setRate(0.75);
+    expect(store.sectionRates()).toEqual([1.25, 1.25, 0.75]);
+    // Settings stay per section while only the speed is locked.
+    expect(store.settingsLocked()).toBe(false);
+  });
+
   it('labels changed settings and keeps same-range sections with other settings', () => {
     const original = { approachRate: 9, circleSize: 4, overallDifficulty: 8, drainRate: 5 };
     expect(settingsLabel(original, original)).toBe('');

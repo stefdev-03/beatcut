@@ -124,13 +124,29 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
             <div class="section-head">
               <h2 id="settings-heading">
                 Difficulty settings
-                @if (store.sections().length > 1) {
+                @if (store.settingsLocked()) {
+                  <span class="sr-only">for every section</span>
+                } @else if (store.sections().length > 1) {
                   <span class="sr-only">for section {{ store.activeIndex() + 1 }}</span>
                 }
               </h2>
-              @if (store.sections().length > 1) {
-                <span class="tool active badge" aria-hidden="true">{{ store.activeIndex() + 1 }}</span>
-              }
+              <button
+                type="button"
+                class="tool active lock"
+                aria-label="Same settings for every section"
+                [attr.aria-pressed]="store.settingsLocked()"
+                [title]="store.settingsLocked() ? 'Unlock: let each section have its own settings' : 'Lock: use these settings for every section'"
+                (click)="store.setSettingsLocked(!store.settingsLocked())"
+              >
+                @if (store.settingsLocked()) {
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="3.5" y="7" width="9" height="6.5" rx="1" />
+                    <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+                  </svg>
+                } @else {
+                  <span aria-hidden="true">{{ store.activeIndex() + 1 }}</span>
+                }
+              </button>
             </div>
             <app-difficulty-settings
               [settings]="store.writtenSettings()"
@@ -144,13 +160,29 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
             <div class="section-head">
               <h2 id="speed-heading">
                 Speed
-                @if (store.sections().length > 1) {
+                @if (store.rateLocked()) {
+                  <span class="sr-only">for every section</span>
+                } @else if (store.sections().length > 1) {
                   <span class="sr-only">for section {{ store.activeIndex() + 1 }}</span>
                 }
               </h2>
-              @if (store.sections().length > 1) {
-                <span class="tool active badge" aria-hidden="true">{{ store.activeIndex() + 1 }}</span>
-              }
+              <button
+                type="button"
+                class="tool active lock"
+                aria-label="Same speed for every section"
+                [attr.aria-pressed]="store.rateLocked()"
+                [title]="store.rateLocked() ? 'Unlock: let each section have its own speed' : 'Lock: use this speed for every section'"
+                (click)="store.setRateLocked(!store.rateLocked())"
+              >
+                @if (store.rateLocked()) {
+                  <svg viewBox="0 0 16 16" aria-hidden="true">
+                    <rect x="3.5" y="7" width="9" height="6.5" rx="1" />
+                    <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
+                  </svg>
+                } @else {
+                  <span aria-hidden="true">{{ store.activeIndex() + 1 }}</span>
+                }
+              </button>
             </div>
             <app-speed-settings
               [rate]="store.rate()"
@@ -235,8 +267,8 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
       font-size: 0.875rem;
       font-variant-numeric: tabular-nums lining-nums;
     }
-    .badge { display: inline-flex; align-items: center; justify-content: center; border: 1px solid; font-weight: 600; }
     .tool.active { border-color: #fff; color: #fff; }
+    .lock { font-weight: 600; }
     .tool svg { width: 0.875rem; height: 0.875rem; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
     .inputs { display: block; margin-top: 1rem; }
   `,
