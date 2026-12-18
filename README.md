@@ -10,7 +10,7 @@ Pick a map, select the part you keep failing, and download it as a new `.osz`. T
 
 Everything runs on your device. There is no server, no account and no upload. Imported maps stay in your browser's local storage until you delete them.
 
-## How it works
+##
 
 ### 1. Import a map
 
