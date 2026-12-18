@@ -1,19 +1,74 @@
 # beat!cut
 
-A browser-only web app that turns one hard part of an osu! beatmap into its own short practice map.
+Turn the hardest part of an osu! beatmap into its own short practice map, right in your browser.
 
-1. Drop in an `.osz` file (or pick one with the file button).
-2. Choose an osu!standard difficulty and select a section on the timeline.
-3. Optionally change AR / CS / OD / HP and the lead-in before the section.
-4. Download a new `.osz` with just that section and its audio. It imports into osu! as a separate
-   map, so the original is never overwritten.
+**Try it:** https://beatcut.stevdev03.workers.dev/
 
-Everything runs on your device: there is no server, account or upload. Imported maps are kept in
-the browser's IndexedDB.
+![The beat!cut editor with a section selected](docs/screenshots/04-editor.png)
 
-Built with Angular and TypeScript, [osu-parsers](https://www.npmjs.com/package/osu-parsers) for
-reading and writing `.osu` files, [fflate](https://www.npmjs.com/package/fflate) for the `.osz`
-archives and the Web Audio API for cutting the song.
+Pick a map, select the part you keep failing, and download it as a new `.osz`. The practice map imports into osu! next to the original, so nothing you already have gets overwritten.
+
+Everything runs on your device. There is no server, no account and no upload. Imported maps stay in your browser's local storage until you delete them.
+
+## How it works
+
+### 1. Import a map
+
+Drop one or more `.osz` files on the page or choose them with the file button. Every osu!standard difficulty in the set is read and the set is added to your library.
+
+![Import screen after adding a map](docs/screenshots/02-imported.png)
+
+### 2. Choose a difficulty
+
+The library keeps every set you have imported. Open the dropdown to pick a difficulty, then press Continue to open it in the editor.
+
+![Library with the difficulty list open](docs/screenshots/03-library-difficulties.png)
+
+### 3. Select a section
+
+The graph shows how dense the map is across the whole song, so hard parts are easy to spot. Drag the handles or type exact start and end times. The lead-in sets how much music plays before the first note. If the selection starts or ends in the middle of a slider or spinner, it grows to keep that object whole.
+
+You can add more than one section with the **+** button. Each one becomes its own difficulty in the exported set.
+
+![Section timeline with the selected part highlighted](docs/screenshots/07-section-timeline.png)
+
+### 4. Adjust the difficulty
+
+Change AR, CS, OD and HP from 0 to 10. Any value that differs from the original shows what it was, and Reset to original puts everything back.
+
+![Difficulty settings with changed values](docs/screenshots/05-difficulty-settings.png)
+
+### 5. Change the speed
+
+Slow a section down to learn it or speed it up to overtrain it, anywhere from 0.1x to 2x. The new BPM, length, AR and OD are shown before you export.
+
+![Speed panel set to 1.25x](docs/screenshots/06-speed.png)
+
+The lock button on the settings and speed panels applies the same values to every section at once.
+
+### 6. Export
+
+The summary shows the section, its length, the number of objects and the exact audio range. Export practice map builds the new `.osz` and Download saves it. If the audio feels slightly early or late in game, open Audio offset and nudge it by a few milliseconds.
+
+![Export panel after building the map](docs/screenshots/08-export.png)
+
+## On mobile
+
+The whole app works on a phone. The file button replaces drag and drop, and the timeline handles can be moved by touch.
+
+<p>
+  <img src="docs/screenshots/11-mobile-library.png" alt="Library on a phone" width="260">
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/10-mobile-editor.png" alt="Editor on a phone" width="260">
+</p>
+
+## What the exported map contains
+
+The new `.osz` holds the cut difficulty, the trimmed audio as a WAV file, the background image and any custom hitsounds. Tempo and slider speed changes from before the cut are carried over, so the section stays in sync with the music. Storyboards, videos and other difficulties are left out. Each difficulty name gets a Practice tag with its time range, plus the rate when it isn't 1x, so you can find it in song select.
+
+## Built with
+
+Angular and TypeScript, [osu-parsers](https://www.npmjs.com/package/osu-parsers) for reading and writing `.osu` files, [fflate](https://www.npmjs.com/package/fflate) for the `.osz` archives and the Web Audio API for cutting the song. Audio encoding and packaging run in a Web Worker so the page stays responsive. The site is hosted on Cloudflare Workers as a static build.
 
 ## Development
 
@@ -26,8 +81,6 @@ npm test           # unit tests (Vitest)
 npm run build      # production build in dist/
 ```
 
-`npm start` and `npm run build` first download the Clash Display font used by the header (see
-`scripts/fetch-font.mts`). Its licence does not allow sharing it in a public repository, so it is
-not committed. If the download fails, the header falls back to Raleway.
+`npm start` and `npm run build` first download the Clash Display font used by the header (see `scripts/fetch-font.mts`). Its licence does not allow sharing it in a public repository, so it is not committed. If the download fails, the header falls back to Raleway.
 
 Not affiliated with or endorsed by ppy Pty Ltd.
