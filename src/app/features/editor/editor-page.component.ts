@@ -4,10 +4,12 @@ import { StatusMessageComponent } from '../../shared/status-message.component';
 import { DifficultySettingsComponent } from './difficulty-settings.component';
 import { EditorStore, MAX_LEAD_IN_MS, MAX_OFFSET_MS, MIN_SECTION_MS } from './editor.store';
 import { ExportPanelComponent } from './export-panel.component';
+import { PreviewPlayerComponent } from './preview-player.component';
 import { SectionInputsComponent } from './section-inputs.component';
 import { SectionTimelineComponent } from './section-timeline.component';
 import { SpeedSettingsComponent, SpeedStat } from './speed-settings.component';
 import { approachRateAtRate, overallDifficultyAtRate } from '../../core/difficulty/rate';
+import { previewClip, samePreviewClip } from '../../core/audio/preview-clip';
 import { SETTING_MAX } from '../../core/difficulty/apply-settings';
 
 @Component({
@@ -17,6 +19,7 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
     StatusMessageComponent,
     SectionTimelineComponent,
     SectionInputsComponent,
+    PreviewPlayerComponent,
     DifficultySettingsComponent,
     SpeedSettingsComponent,
     ExportPanelComponent,
@@ -118,6 +121,28 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
               [expandedSection]="expandedSection()"
               [dragging]="dragging()"
             />
+          </section>
+
+          <section class="panel" aria-labelledby="preview-heading">
+            <div class="section-head">
+              <h2 id="preview-heading">Preview</h2>
+              <div class="section-tools" role="group" aria-label="Section to preview">
+                @for (section of store.sections(); track $index) {
+                  <button
+                    type="button"
+                    class="tool"
+                    [class.active]="$index === store.activeIndex()"
+                    [attr.aria-pressed]="$index === store.activeIndex()"
+                    [attr.aria-label]="'Preview section ' + ($index + 1)"
+                    [disabled]="store.exporting()"
+                    (click)="store.selectSection($index)"
+                  >
+                    {{ $index + 1 }}
+                  </button>
+                }
+              </div>
+            </div>
+            <app-preview-player [clip]="previewClip()" [songBytes]="songBytes()" />
           </section>
 
           <section class="panel" aria-labelledby="settings-heading">
@@ -301,6 +326,19 @@ export class EditorPageComponent {
   });
   protected readonly expandedSection = computed(() => this.activePlan()?.section ?? null);
   protected readonly audioStartMs = computed(() => this.activePlan()?.audioStartMs ?? null);
+  /** What the preview plays; keeps its identity while nothing about it changes, so playback goes on. */
+  protected readonly previewClip = computed(
+    () => {
+      const plan = this.activePlan();
+      return plan ? previewClip(plan, this.store.rate(), this.store.offsetMs()) : null;
+    },
+    { equal: samePreviewClip },
+  );
+  protected readonly songBytes = computed(() => {
+    const session = this.store.session();
+    const file = session?.difficulty.audioFile;
+    return (file && session.files[file]) || null;
+  });
   protected readonly stale = computed(() => {
     const state = this.store.exportState();
     return state.status === 'done' && state.key !== this.store.exportKey();
