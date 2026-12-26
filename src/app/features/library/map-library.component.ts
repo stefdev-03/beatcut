@@ -142,17 +142,18 @@ import { DifficultySelectComponent } from './difficulty-select.component';
       flex-direction: column;
       align-items: flex-start;
       gap: 0.75rem;
-      /* Only as wide as its content, so the space on the right matches the card's left padding. */
-      flex: 0 0 auto;
+      /* Fixed column width so notes, warnings or longer metadata don't shift the column across cards. */
+      flex: 0 1 12rem;
+      width: 12rem;
       max-width: 100%;
       /* Sits a little in from the card's right edge. */
       margin-right: 1rem;
     }
-    .meta { display: grid; grid-template-columns: auto auto; gap: 0.5rem 1.25rem; margin: 0; }
+    .meta { display: grid; grid-template-columns: minmax(0, 1fr) minmax(4.25rem, auto); gap: 0.5rem 1.25rem; width: 100%; margin: 0; }
     dt { font-size: 0.75rem; }
     dd { margin: 0; font-weight: 700; font-size: 0.875rem; overflow-wrap: anywhere; }
-    .note { margin: 0; max-width: 14rem; font-size: 0.8125rem; }
-    .warning { margin: 0; max-width: 14rem; color: var(--warning); font-size: 0.8125rem; }
+    .note { margin: 0; font-size: 0.8125rem; }
+    .warning { margin: 0; color: var(--warning); font-size: 0.8125rem; }
     .continue { padding-inline: 2.25rem; }
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
     .actions .quiet { padding-inline: 0; min-height: 2rem; border: 0; background: transparent; color: var(--text); font-size: 0.875rem; font-weight: 400; }

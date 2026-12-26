@@ -44,7 +44,7 @@ import { filter, skip } from 'rxjs';
       min-height: 3.5rem;
       padding: 0.4rem 0.5rem 0.4rem 1.25rem;
       border: 2.5px solid rgb(255 52 147 / 0.45);
-      border-radius: 9999px;
+      border-radius: 12px;
       background: rgb(20 18 24 / 0.62);
       -webkit-backdrop-filter: blur(14px) saturate(1.2);
       backdrop-filter: blur(14px) saturate(1.2);
@@ -67,7 +67,7 @@ import { filter, skip } from 'rxjs';
     nav { display: flex; gap: 0.25rem; }
     nav a {
       padding: 0.45rem 1.1rem;
-      border-radius: 9999px;
+      border-radius: var(--radius-button);
       color: var(--text);
       text-decoration: none;
       font-weight: 600;

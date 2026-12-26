@@ -391,3 +391,9 @@
   the AI added that didn't look good).
 - Increased the translucent pink border on both the header pill and the drop
   zone to `2.5px`.
+- Fixed a library card alignment bug where sets with skipped non-standard
+  difficulties (or warnings) widened the right-hand metadata column and shifted
+  its text and buttons left compared to other cards; gave the column a fixed
+  width (`12rem`) and consistent metadata grid tracks so every card lines up.
+- Adjusted the header bar and nav link corners from pill-shaped (`9999px`) to
+  match the drop zone (`12px`) and its button (`10px`).
