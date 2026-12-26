@@ -344,3 +344,4 @@
   that.
 - The lock buttons for settings and speed were two copies of the same code. They are now one `lock-button` component with its own tests.
 - 223 tests.
+- since its the holiday season, I got inspired to add a "snowfall" effect on the website. Many websites have a feature like this, so I wanted to implement something similar

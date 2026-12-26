@@ -3,11 +3,14 @@ import { LibraryMap } from '../../data/library-entry';
 import { ImportResult, LibraryService } from '../../data/library.service';
 import { MapLibraryComponent } from '../library/map-library.component';
 import { DropZoneStatus, FileDropZoneComponent } from './file-drop-zone.component';
+import { SnowfallComponent } from '../../shared/snowfall.component';
 
 @Component({
   selector: 'app-import-page',
-  imports: [FileDropZoneComponent, MapLibraryComponent],
+  imports: [SnowfallComponent, FileDropZoneComponent, MapLibraryComponent],
   template: `
+    <app-snowfall />
+
     <!-- Not shown, but keeps a page heading for screen readers. -->
     <h1 class="sr-only">Import a beatmap</h1>
 
