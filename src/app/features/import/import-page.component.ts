@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import { afterNextRender, ChangeDetectionStrategy, Component, computed, ElementRef, inject, signal, viewChild } from '@angular/core';
 import { LibraryMap } from '../../data/library-entry';
 import { ImportResult, LibraryService } from '../../data/library.service';
 import { MapLibraryComponent } from '../library/map-library.component';
@@ -9,6 +9,17 @@ import { SnowfallComponent } from '../../shared/snowfall.component';
   selector: 'app-import-page',
   imports: [SnowfallComponent, FileDropZoneComponent, MapLibraryComponent],
   template: `
+    <video
+      #bgVideo
+      class="bg-video"
+      src="video/videoloopbackground.mp4"
+      autoplay
+      loop
+      muted
+      playsinline
+      [muted]="true"
+      aria-hidden="true"
+    ></video>
     <app-snowfall />
 
     <!-- Not shown, but keeps a page heading for screen readers. -->
@@ -29,6 +40,19 @@ import { SnowfallComponent } from '../../shared/snowfall.component';
     }
   `,
   styles: `
+    .bg-video {
+      position: fixed;
+      inset: 0;
+      z-index: -2;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      opacity: 0.3;
+      pointer-events: none;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .bg-video { display: none; }
+    }
     .intro { margin: 0.75rem 0 0; text-align: center; }
     .imported { display: block; margin-top: 1rem; }
   `,
@@ -36,6 +60,15 @@ import { SnowfallComponent } from '../../shared/snowfall.component';
 })
 export class ImportPageComponent {
   private readonly library = inject(LibraryService);
+  private readonly bgVideo = viewChild.required<ElementRef<HTMLVideoElement>>('bgVideo');
+
+  constructor() {
+    afterNextRender(() => {
+      const video = this.bgVideo().nativeElement;
+      video.muted = true;
+      void video.play?.()?.catch(() => undefined);
+    });
+  }
 
   protected readonly busy = signal(false);
   protected readonly progress = signal('');

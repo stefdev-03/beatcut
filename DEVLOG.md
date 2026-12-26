@@ -367,3 +367,14 @@
 - Added the preview to the README with two new screenshots, and retook the
   desktop and phone editor screenshots so they show it.
 - 240 tests.
+- Added a looping background video (`public/video/videoloopbackground.mp4`) on
+  the Import page at 30% opacity behind the snowfall and page content, hidden
+  when reduced motion is preferred.
+- Compressed the background video from 25.3 MiB (HEVC) down to 5.83 MiB (H.264
+  `avc1`, `yuv420p`, CRF 24, `+faststart`, audio stripped) while keeping
+  1440×1080 at 60 fps, so it stays well under Cloudflare Workers' 25 MiB
+  per-asset limit and plays across all browsers.
+- Changed the file drop-zone outline from a dashed grey border to a solid pink
+  border (`#c4246b`) matching the "Choose files" button.
+- Clarified in the README that the editor preview reflects edited stats (CS,
+  AR, speed and lead-in) live before exporting.

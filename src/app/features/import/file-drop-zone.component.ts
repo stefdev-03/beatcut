@@ -49,7 +49,7 @@ export type DropZoneStatus = 'idle' | 'busy' | 'success' | 'error';
       align-items: center;
       gap: 0.5rem;
       padding: 2.5rem 1.5rem;
-      border: 2px dashed var(--border);
+      border: 2px solid #c4246b;
       border-radius: var(--radius);
       background: var(--surface);
       text-align: center;
