@@ -58,6 +58,27 @@ describe('EditorStore', () => {
     expect(store.plan()).toEqual({ ok: false, message: 'There are no hit objects in this section.' });
   });
 
+  it('gives the preview the objects of the edited section, at its settings and speed', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    store.setSection({ startMs: 4000, endMs: 12500 });
+    store.leadInMs.set(1000);
+    const before = store.previewMap()!;
+    expect(before.objects.map((o) => [o.kind, o.startMs])).toEqual([
+      ['spinner', 1000],
+      ['circle', 9000],
+    ]);
+
+    store.setRate(2);
+    store.setSettings({ ...store.settings(), circleSize: 7 });
+    const after = store.previewMap()!;
+    expect(after.objects.map((o) => o.startMs)).toEqual([1000, 5000]);
+    expect(after.radius).toBeLessThan(before.radius);
+
+    store.setSection({ startMs: 6000, endMs: 11000 });
+    expect(store.previewMap()).toBeNull();
+  });
+
   it('adds up to 5 sections after the edited one and removes them again', async () => {
     const { store, map } = await setup();
     await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);

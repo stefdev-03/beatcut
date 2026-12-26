@@ -5,10 +5,11 @@ class FakeNode {
   buffer: unknown = null;
   onended: (() => void) | null = null;
   starts: number[] = [];
+  startedAt = 0;
   stopped = false;
   connect(node: unknown) { return node; }
   disconnect() {}
-  start(_when: number, offset: number) { this.starts.push(offset); }
+  start(when: number, offset = 0) { this.startedAt = when; this.starts.push(offset); }
   stop() { this.stopped = true; }
 }
 
@@ -23,6 +24,7 @@ class FakeContext {
   createGain() { const node = new FakeNode(); this.gains.push(node); return node; }
   createBufferSource() { const node = new FakeNode(); this.sources.push(node); return node; }
   createBuffer() { return { copyToChannel() {} }; }
+  decodeAudioData() { return Promise.resolve({ hitsound: true }); }
   close() { return Promise.resolve(); }
 }
 
@@ -35,6 +37,7 @@ describe('PreviewPlayer', () => {
 
   beforeEach(() => {
     vi.stubGlobal('AudioContext', FakeContext);
+    vi.stubGlobal('fetch', async () => ({ ok: true, arrayBuffer: async () => new ArrayBuffer(0) }));
     load.mockClear();
     player = new PreviewPlayer();
     player.setClip(CLIP);
@@ -88,6 +91,32 @@ describe('PreviewPlayer', () => {
     player.endScrub();
     expect(FakeContext.last.sources).toHaveLength(2);
     expect(FakeContext.last.sources[1].starts).toEqual([3]);
+  });
+
+  it('plays the hitsounds still to come in time with the music, and stops them on pause', async () => {
+    player.setHits([
+      { timeMs: 2000, sounds: ['normal'], volume: 1 },
+      { timeMs: 3500, sounds: ['normal', 'clap'], volume: 0.6 },
+    ]);
+    player.scrub(3000);
+    await player.play(load);
+    const context = FakeContext.last;
+    expect(player.hitsoundVolume()).toBe(0.5);
+    expect(context.gains[1].gain.value).toBe(0.5);
+    const [music, ...hits] = context.sources;
+    expect(music.starts).toEqual([3]);
+    expect(hits.map((hit) => hit.startedAt)).toEqual([0.5, 0.5]);
+
+    player.pause();
+    expect(hits.every((hit) => hit.stopped)).toBe(true);
+  });
+
+  it('still plays the music when the hitsounds cannot be loaded', async () => {
+    vi.stubGlobal('fetch', () => Promise.reject(new Error('offline')));
+    player.setHits([{ timeMs: 2000, sounds: ['normal'], volume: 1 }]);
+    await player.play(load);
+    expect(player.status()).toBe('playing');
+    expect(FakeContext.last.sources).toHaveLength(1);
   });
 
   it('ignores a load that was cancelled or belongs to another clip', async () => {

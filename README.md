@@ -32,13 +32,23 @@ You can add more than one section with the **+** button. Each one becomes its ow
 
 ![Section timeline with the selected part highlighted](docs/screenshots/07-section-timeline.png)
 
-### 4. Adjust the difficulty
+### 4. Preview the section
+
+Press play to hear the section and see its notes at the same time, like in the osu! editor. Drag the slider to jump to any moment. The preview uses your lead-in, difficulty settings and speed, so you see the practice map the way it will be exported.
+
+![Preview panel with a slider and a stream on the playfield](docs/screenshots/12-preview.png)
+
+Notes play hitsounds in time with the music. Hover over the music or hitsound icon to change its volume. Both start at 50%.
+
+![Hitsound volume slider open in the preview](docs/screenshots/13-preview-volume.png)
+
+### 5. Adjust the difficulty
 
 Change AR, CS, OD and HP from 0 to 10. Any value that differs from the original shows what it was, and Reset to original puts everything back.
 
 ![Difficulty settings with changed values](docs/screenshots/05-difficulty-settings.png)
 
-### 5. Change the speed
+### 6. Change the speed
 
 Slow a section down to learn it or speed it up to overtrain it, anywhere from 0.1x to 2x. The new BPM, length, AR and OD are shown before you export.
 
@@ -46,7 +56,7 @@ Slow a section down to learn it or speed it up to overtrain it, anywhere from 0.
 
 The lock button on the settings and speed panels applies the same values to every section at once.
 
-### 6. Export
+### 7. Export
 
 The summary shows the section, its length, the number of objects and the exact audio range. Export practice map builds the new `.osz` and Download saves it. If the audio feels slightly early or late in game, open Audio offset and nudge it by a few milliseconds.
 

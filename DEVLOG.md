@@ -345,3 +345,23 @@
 - The lock buttons for settings and speed were two copies of the same code. They are now one `lock-button` component with its own tests.
 - 223 tests.
 - since its the holiday season, I got inspired to add a "snowfall" effect on the website. Many websites have a feature like this, so I wanted to implement something similar
+- Object preview in the Preview panel: the notes of the section are drawn on a
+  playfield above the music controls, like in the osu! editor. It shows circles
+  with approach circles and combo numbers, sliders with a ball and reverse
+  arrows, stacked notes and spinners.
+- After trying it I had the look changed: stronger colors, no box around the
+  playfield and no outline on the numbers. Combo colors keep their hue but are
+  made more vivid, and grey combos get one of the default osu! colors instead.
+- Hitsounds in the preview. They play on circles, slider starts, turns and ends,
+  and spinner ends, at the volume set in the map.
+- Music and hitsounds have separate volume icons. Hovering over one opens a
+  vertical slider with the percentage. Both start at 50%.
+- The play and volume buttons are now plain icons with a highlight that grows in
+  on hover.
+- Recalculating the preview for a 20 s section of a generated 2,500-object map
+  takes about 8 ms, and about 50 ms when the whole map is selected.
+- Tested in the browser with a generated map and a real one, at desktop and
+  phone width.
+- Added the preview to the README with two new screenshots, and retook the
+  desktop and phone editor screenshots so they show it.
+- 240 tests.

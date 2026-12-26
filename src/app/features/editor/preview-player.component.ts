@@ -2,23 +2,32 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, un
 import { decodeAudio } from '../../core/audio/decode-audio';
 import { PreviewClip, slicePreview } from '../../core/audio/preview-clip';
 import { PcmAudio } from '../../core/audio/slice-pcm';
+import { PreviewHit } from '../../core/beatmap/preview-hits';
+import { PreviewMap } from '../../core/beatmap/preview-objects';
 import { formatClock } from '../../core/time-format';
 import { stretchAudio } from '../../workers/stretch.client';
+import { ObjectPreviewComponent } from './object-preview.component';
 import { PreviewPlayer } from './preview-player';
+import { VolumeControlComponent } from './volume-control.component';
 
 /** How far the arrow keys move the position slider. */
 const KEY_STEP_MS = 1000;
 
-/** One-row music player for the section being edited: play/pause, position, lead-in, volume. */
+/**
+ * Preview of the section being edited: its objects on the playfield, and under them a one-row
+ * music player (play/pause, position, lead-in, volume) that they follow.
+ */
 @Component({
   selector: 'app-preview-player',
+  imports: [ObjectPreviewComponent, VolumeControlComponent],
   providers: [PreviewPlayer],
   template: `
+    <app-object-preview [map]="map()" [positionMs]="player.positionMs()" />
     <div class="player">
       <div class="transport">
         <button
           type="button"
-          class="play"
+          class="play icon-button"
           [disabled]="!clip()"
           [attr.aria-label]="active() ? 'Pause' : 'Play'"
           [title]="active() ? 'Pause' : 'Play'"
@@ -66,35 +75,29 @@ const KEY_STEP_MS = 1000;
           />
           Include lead-in
         </label>
-        <div class="volume">
-          <svg viewBox="0 0 16 16" aria-hidden="true">
-            <path class="solid" d="M2 6h2.5L8 3v10l-3.5-3H2z" />
-            <path d="M10.5 5.5a3.5 3.5 0 0 1 0 5M12.5 3.5a6.4 6.4 0 0 1 0 9" />
-          </svg>
-          <input
-            #volume
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            [value]="volumePercent()"
-            aria-label="Preview volume"
-            [attr.aria-valuetext]="volumePercent() + '%'"
-            (input)="player.setVolume(volume.valueAsNumber / 100)"
-          />
-          <span class="percent">{{ volumePercent() }}%</span>
-        </div>
+        <app-volume-control
+          kind="music"
+          label="Music volume"
+          [volume]="player.volume()"
+          (volumeChange)="player.setVolume($event)"
+        />
+        <app-volume-control
+          kind="hitsounds"
+          label="Hitsound volume"
+          [volume]="player.hitsoundVolume()"
+          (volumeChange)="player.setHitsoundVolume($event)"
+        />
       </div>
     </div>
     <p class="error" aria-live="polite">{{ player.status() === 'error' ? player.errorMessage() : '' }}</p>
   `,
   styles: `
     :host { display: block; color: #fff; }
+    app-object-preview { margin-bottom: 0.75rem; }
     .player { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1.5rem; }
     .transport { flex: 1 1 18rem; min-width: 0; display: flex; align-items: center; gap: 0.75rem; }
     .options { flex: 0 1 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 1rem; }
-    .play { flex: none; width: 2.5rem; min-height: 2.5rem; padding: 0; border-radius: 50%; }
-    svg { width: 1.125rem; height: 1.125rem; flex: none; fill: #fff; }
+    svg { flex: none; fill: #fff; }
     .spinner {
       fill: none;
       stroke: #fff;
@@ -104,26 +107,19 @@ const KEY_STEP_MS = 1000;
       animation: spin 0.9s linear infinite;
     }
     @keyframes spin { to { transform: rotate(1turn); } }
-    .time, .percent { flex: none; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
+    .time { flex: none; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums lining-nums; }
     input[type='range'] { margin: 0; min-width: 0; accent-color: #fff; }
     .position { flex: 1; }
     /* Yellow while the lead-in plays, white during the section itself. */
     .position.lead-in { accent-color: var(--gold); }
     .check { display: flex; align-items: center; gap: 0.5rem; font-size: 0.875rem; font-weight: 600; cursor: pointer; }
     .check input { width: 1.125rem; height: 1.125rem; margin: 0; accent-color: var(--focus); }
-    .volume { display: flex; align-items: center; gap: 0.5rem; }
-    .volume svg path { fill: none; stroke: #fff; stroke-width: 1.5; stroke-linecap: round; }
-    .volume svg .solid { fill: #fff; stroke: none; }
-    .volume input { width: 6rem; }
-    .percent { width: 2.75rem; }
     .error { margin: 0.5rem 0 0; color: var(--danger); font-size: 0.875rem; font-weight: 600; }
     .error:empty { margin: 0; }
-    /* On phones the volume slider takes the room left beside the tick box. */
+    /* On phones the options get their own row, with the volume icons at its end. */
     @media (max-width: 40rem) {
-      .options { flex: 1 1 100%; flex-wrap: nowrap; }
-      .check { flex: none; }
-      .volume { flex: 1; min-width: 0; }
-      .volume input { flex: 1; width: 0; }
+      .options { flex: 1 1 100%; }
+      .check { flex: 1; }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -131,6 +127,10 @@ const KEY_STEP_MS = 1000;
 export class PreviewPlayerComponent {
   /** What to play; null while the section can't be cut. Compared by value by the parent. */
   readonly clip = input.required<PreviewClip | null>();
+  /** The cut map's objects, timed from the start of the clip; null while the section can't be cut. */
+  readonly map = input<PreviewMap | null>(null);
+  /** The cut map's hitsounds, timed like `map`. */
+  readonly hits = input<readonly PreviewHit[]>([]);
   /** The song file's bytes, or null when the set has none. */
   readonly songBytes = input.required<Uint8Array | null>();
 
@@ -139,9 +139,9 @@ export class PreviewPlayerComponent {
   protected readonly active = computed(() => ['playing', 'loading'].includes(this.player.status()));
   protected readonly elapsedMs = computed(() => this.player.positionMs() - this.player.startMs());
   protected readonly totalMs = computed(() => (this.clip()?.durationMs ?? 0) - this.player.startMs());
-  protected readonly volumePercent = computed(() => Math.round(this.player.volume() * 100));
 
   constructor() {
+    effect(() => this.player.setHits(this.hits()));
     effect(() => {
       const clip = this.clip();
       untracked(() => this.player.setClip(clip));

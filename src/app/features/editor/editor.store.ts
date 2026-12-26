@@ -1,6 +1,8 @@
 import { computed, inject, Injectable, OnDestroy, signal } from '@angular/core';
 import { AudioDecodeError, decodeAudio } from '../../core/audio/decode-audio';
 import { pcmDurationMs } from '../../core/audio/slice-pcm';
+import { PreviewHit, previewHits } from '../../core/beatmap/preview-hits';
+import { PreviewMap, previewObjects } from '../../core/beatmap/preview-objects';
 import { parseBeatmapSourceBytes, ParsedBeatmap } from '../../core/beatmap/parse';
 import { cutBeatmap, PRACTICE_AUDIO_FILENAME } from '../../core/cut/cut-beatmap';
 import { Section, TimeSpan } from '../../core/cut/expand-section';
@@ -141,6 +143,36 @@ export class EditorStore implements OnDestroy {
 
   /** The plan of the section being edited. */
   readonly plan = computed<PlanState | null>(() => this.plans()[this.activeIndex()] ?? null);
+
+  /**
+   * The section being edited, cut the same way an export does, so the preview has its real sizes,
+   * speed and timing. Null while the section can't be cut.
+   */
+  private readonly previewCut = computed(() => {
+    const session = this.session();
+    if (!session || !this.plan()?.ok) return null;
+    try {
+      return cutBeatmap(session.parsed, this.section(), {
+        leadInMs: this.leadInMs(),
+        settings: this.settings(),
+        rate: this.rate(),
+      }).beatmap;
+    } catch {
+      // The export reports what is wrong with the map.
+      return null;
+    }
+  });
+
+  /** Objects of the section being edited, for the preview. */
+  readonly previewMap = computed<PreviewMap | null>(() => {
+    const beatmap = this.previewCut();
+    return beatmap && previewObjects(beatmap);
+  });
+  /** Hitsounds of the section being edited, for the preview. */
+  readonly previewHits = computed<PreviewHit[]>(() => {
+    const beatmap = this.previewCut();
+    return beatmap ? previewHits(beatmap) : [];
+  });
 
   /** Identifies the inputs of an export, to tell whether a finished export is still current. */
   readonly exportKey = computed(() =>

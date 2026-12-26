@@ -144,7 +144,7 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
                 }
               </div>
             </div>
-            <app-preview-player [clip]="previewClip()" [songBytes]="songBytes()" />
+            <app-preview-player [clip]="previewClip()" [map]="store.previewMap()" [hits]="store.previewHits()" [songBytes]="songBytes()" />
           </section>
 
           <section class="panel" aria-labelledby="settings-heading">
