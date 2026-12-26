@@ -19,6 +19,8 @@
   `beatcut`, SCSS, routing, no SSR, standalone components. Strict mode is on in
   `tsconfig.json` together with `strictTemplates`. Vitest is Angular 22's
   default `ng test` runner, so it needed no extra setup.
+- I used AI (Claude Code) for the scaffolding, with my instructions in
+  `AGENTS.md`.
 - Removed the generated welcome page and the placeholder test; `App` is now a
   minimal `OnPush` shell.
 - Added `osu-parsers` 4.1.7 (read/write `.osu`) and `fflate` 0.8.4 (zip/unzip
@@ -74,9 +76,10 @@
     slider edge addition sets, and it writes slider default samples as explicit
     Normal/100). Timing is fine, but custom hitsounds could sound wrong.
     Fixed later the same day.
-- 55 tests, including the decode → encode → decode round trip for a
-  constant-tempo fixture and one with tempo and SV changes. Fixtures are
-  hand-written `.osu` strings in the tests, no real maps.
+  - I used AI to help me work around these library bugs.
+- 55 tests, written with AI help, including the decode → encode → decode round
+  trip for a constant-tempo fixture and one with tempo and SV changes. Fixtures
+  are small made-up `.osu` strings in the tests, no real maps.
 - Cutting logic (`core/cut/`), the hard part. `cutBeatmap(source, section,
   options)`:
   1. Expand the section until no slider or spinner is cut in half.
@@ -96,13 +99,13 @@
      `practice` tag, `AudioFilename: practice.wav`.
   8. AR/CS/OD/HP clamped to 0–10, step 0.1.
   The source map is never changed (tested).
-- Hitsound fix: instead of going through the encoder, `hit-object-lines.ts`
-  reads the original `[HitObjects]` lines and matches each one to its decoded
+- Hitsound fix, also done with AI help: instead of going through the encoder,
+  `hit-object-lines.ts` reads the original `[HitObjects]` lines and matches each one to its decoded
   object by time, type and position. Cutting only rewrites the time, the
   new-combo bit on the first object and the spinner end; everything else is
   copied byte for byte. This also handles lines the library silently drops
   (found in some osu!team "Aspire" maps with huge coordinates and `0,0,0,0,0`).
-- Bugs found by running the cutter on real maps:
+- Bugs found by running the cutter on real maps, which I fixed with AI help:
   - At 180 BPM (`333.333333333333` ms per beat) a beat can land at `x.99999`.
     The first red point then ended up 1 ms after the first object, which lost
     its slider speed. Fixed and tested.
@@ -258,8 +261,8 @@
   difficulties of the same range can be told apart. The other sections are
   drawn faintly on the timeline and can be clicked to edit them; numbered round
   buttons switch between them.
-- Tests for multiple sections: several cuts packed into one `.osz`, each with
-  its own audio file; adding up to 5 sections and removing them; every section
+- Tests for multiple sections: several cuts packed into
+  one `.osz`, each with its own audio file; adding up to 5 sections and removing them; every section
   planned; settings kept separate per section; and changed settings in the
   name, so two sections with the same range stay apart.
 - 187 tests.
@@ -316,3 +319,21 @@
 - 221 tests.
 - Imported exported practice `.osz` files into osu! and played them: the
   notes and the cut audio stay in sync.
+
+## 2026-12-21
+
+- Added the "How it was made" section to the README, which covers how I used AI,
+  and added this DEVLOG to the repo. The professor's feedback had asked for both.
+  There was no separate change request for this project.
+
+## 2026-12-26
+
+- Added the 21 December entry and the notes about AI help in the entries for 12,
+  13 and 16 December, because I had left them out before. Throughout the
+  project I gave the AI instructions for scaffolding, tests, styling and
+  debugging.
+- Committed `AGENTS.md`. It is the original,plan, so some details changed since.
+- README: maps are stored in IndexedDB, not "local storage", so I corrected
+  that.
+- The lock buttons for settings and speed were two copies of the same code. They are now one `lock-button` component with its own tests.
+- 223 tests.

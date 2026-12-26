@@ -8,7 +8,7 @@ Turn the hardest part of an osu! beatmap into its own short practice map, right 
 
 Pick a map, select the part you keep failing, and download it as a new `.osz`. The practice map imports into osu! next to the original, so nothing you already have gets overwritten.
 
-Everything runs on your device. There is no server, no account and no upload. Imported maps stay in your browser's local storage until you delete them.
+Everything runs on your device. There is no server, no account and no upload. Imported maps are saved in this browser's database (IndexedDB) until you delete them. They are copies and don't sync to other devices, so keep your original `.osz` files.
 
 ##
 
@@ -87,7 +87,7 @@ Not affiliated with or endorsed by ppy Pty Ltd.
 
 ## How it was made
 
-Beatcut was made with AI assistance using Claude Code. I got inspired for the idea from similar projects within the osu! game community (one of the main ones being osu-trainer), but mine works a bit differently and has a couple of extra implemented features that I came up with. I was reviewing the code and whenever there were problems on the project with either the UI, exporting file, or collision of elements, I guided the AI as to how it could fix it. I experimented with a circle style difficulty choosing UI, but at the end decided to go with a dropdown list style due to the previous design being impractical for maps with more than 20 difficulties. I did multiple tests on the exporting function to see if all difficulties render with the proper stats for the practice difficulty to make sure that everything is accurate and the music is synched properly (pretty important since this is a rhythm game where every accurate click matters). At first I tried hosting on Netlify, but decided to later switch to Cloudflare since it was more convenient for the free hosting.
+Beatcut was made with AI assistance using Claude Code. Throughout the project I gave it instructions for scaffolding, tests, styling and debugging. The main instruction file I gave it is [AGENTS.md](AGENTS.md). I got inspired for the idea from similar projects within the osu! game community (one of the main ones being osu-trainer), but mine works a bit differently and has a couple of extra implemented features that I came up with. I was reviewing the code and whenever there were problems on the project with either the UI, exporting file, or collision of elements, I guided the AI as to how it could fix it. I experimented with a circle style difficulty choosing UI, but at the end decided to go with a dropdown list style due to the previous design being impractical for maps with more than 20 difficulties. I did multiple tests on the exporting function to see if all difficulties render with the proper stats for the practice difficulty to make sure that everything is accurate and the music is synched properly (pretty important since this is a rhythm game where every accurate click matters). At first I tried hosting on Netlify, but decided to later switch to Cloudflare since it was more convenient for the free hosting.
 
 <br>
 

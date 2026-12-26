@@ -4,6 +4,7 @@ import { StatusMessageComponent } from '../../shared/status-message.component';
 import { DifficultySettingsComponent } from './difficulty-settings.component';
 import { EditorStore, MAX_LEAD_IN_MS, MAX_OFFSET_MS, MIN_SECTION_MS } from './editor.store';
 import { ExportPanelComponent } from './export-panel.component';
+import { LockButtonComponent } from './lock-button.component';
 import { PreviewPlayerComponent } from './preview-player.component';
 import { SectionInputsComponent } from './section-inputs.component';
 import { SectionTimelineComponent } from './section-timeline.component';
@@ -20,6 +21,7 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
     SectionTimelineComponent,
     SectionInputsComponent,
     PreviewPlayerComponent,
+    LockButtonComponent,
     DifficultySettingsComponent,
     SpeedSettingsComponent,
     ExportPanelComponent,
@@ -155,23 +157,12 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
                   <span class="sr-only">for section {{ store.activeIndex() + 1 }}</span>
                 }
               </h2>
-              <button
-                type="button"
-                class="tool active lock"
-                aria-label="Same settings for every section"
-                [attr.aria-pressed]="store.settingsLocked()"
-                [title]="store.settingsLocked() ? 'Unlock: let each section have its own settings' : 'Lock: use these settings for every section'"
-                (click)="store.setSettingsLocked(!store.settingsLocked())"
-              >
-                @if (store.settingsLocked()) {
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <rect x="3.5" y="7" width="9" height="6.5" rx="1" />
-                    <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
-                  </svg>
-                } @else {
-                  <span aria-hidden="true">{{ store.activeIndex() + 1 }}</span>
-                }
-              </button>
+              <app-lock-button
+                subject="settings"
+                [sectionNumber]="store.activeIndex() + 1"
+                [locked]="store.settingsLocked()"
+                (lockedChange)="store.setSettingsLocked($event)"
+              />
             </div>
             <app-difficulty-settings
               [settings]="store.writtenSettings()"
@@ -191,23 +182,12 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
                   <span class="sr-only">for section {{ store.activeIndex() + 1 }}</span>
                 }
               </h2>
-              <button
-                type="button"
-                class="tool active lock"
-                aria-label="Same speed for every section"
-                [attr.aria-pressed]="store.rateLocked()"
-                [title]="store.rateLocked() ? 'Unlock: let each section have its own speed' : 'Lock: use this speed for every section'"
-                (click)="store.setRateLocked(!store.rateLocked())"
-              >
-                @if (store.rateLocked()) {
-                  <svg viewBox="0 0 16 16" aria-hidden="true">
-                    <rect x="3.5" y="7" width="9" height="6.5" rx="1" />
-                    <path d="M5.5 7V5a2.5 2.5 0 0 1 5 0v2" />
-                  </svg>
-                } @else {
-                  <span aria-hidden="true">{{ store.activeIndex() + 1 }}</span>
-                }
-              </button>
+              <app-lock-button
+                subject="speed"
+                [sectionNumber]="store.activeIndex() + 1"
+                [locked]="store.rateLocked()"
+                (lockedChange)="store.setRateLocked($event)"
+              />
             </div>
             <app-speed-settings
               [rate]="store.rate()"
@@ -280,21 +260,6 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
     }
     .section-head h2 { margin: 0; }
     .section-tools { display: flex; gap: 0.25rem; }
-    .tool {
-      box-sizing: border-box;
-      flex: none;
-      width: 2rem;
-      height: 2rem;
-      min-width: 0;
-      min-height: 0;
-      padding: 0;
-      border-radius: 50%;
-      font-size: 0.875rem;
-      font-variant-numeric: tabular-nums lining-nums;
-    }
-    .tool.active { border-color: #fff; color: #fff; }
-    .lock { font-weight: 600; }
-    .tool svg { width: 0.875rem; height: 0.875rem; stroke: currentColor; stroke-width: 2; stroke-linecap: round; fill: none; }
     .inputs { display: block; margin-top: 1rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
