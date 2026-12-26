@@ -213,8 +213,9 @@
 
 ## 2026-12-16
 
-- Keyboard support (I decided accessibility should focus on keyboard-only
-  use, since osu! itself depends on sight):
+- Accessibility covers keyboard use only. I left out the full screen-reader and
+  contrast review from the original plan, since osu! itself depends on sight.
+- Keyboard support:
   - The timeline is focusable. Left/Right moves the section by 1 s, Shift by
     5 s, Home/End jump to the start/end of the map.
   - After each route change, focus moves to `<main>`, so the next Tab starts at
@@ -309,7 +310,8 @@
   `not_found_handling: "single-page-application"`, so `/map/<id>` links load
   directly, and `.node-version` = 24 so the build can run the font script.
   Every push to `main` deploys.
-- I skipped the "Try the sample map" button.
+- I skipped the "Try the sample map" button. Users bring their own maps: people
+  wouldn't be using this website if they weren't osu! players.
 - 212 tests.
 
 ## 2026-12-19
