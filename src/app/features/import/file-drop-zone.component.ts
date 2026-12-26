@@ -49,15 +49,24 @@ export type DropZoneStatus = 'idle' | 'busy' | 'success' | 'error';
       align-items: center;
       gap: 0.5rem;
       padding: 2.5rem 1.5rem;
-      border: 2px solid #c4246b;
-      border-radius: var(--radius);
-      background: var(--surface);
+      border: 2.5px solid rgb(255 52 147 / 0.45);
+      border-radius: 12px;
+      background: rgb(20 18 24 / 0.62);
+      -webkit-backdrop-filter: blur(14px) saturate(1.2);
+      backdrop-filter: blur(14px) saturate(1.2);
+      box-shadow:
+        0 16px 40px rgb(0 0 0 / 0.45),
+        inset 0 1px 0 rgb(255 255 255 / 0.08);
       text-align: center;
-      transition: border-color 0.15s, background-color 0.15s;
+      transition: border-color 0.15s, background-color 0.15s, box-shadow 0.15s;
     }
     .zone.over {
       border-color: var(--accent);
-      background: var(--accent-bg);
+      background: rgb(42 18 34 / 0.72);
+      box-shadow:
+        0 16px 40px rgb(0 0 0 / 0.45),
+        0 0 32px rgb(255 52 147 / 0.28),
+        inset 0 1px 0 rgb(255 255 255 / 0.12);
     }
     .zone.disabled { opacity: 0.6; }
     .art {

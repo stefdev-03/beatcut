@@ -26,10 +26,12 @@ import { filter, skip } from 'rxjs';
   `,
   styles: `
     header {
-      border-bottom: 1px solid var(--border);
-      background: var(--surface);
+      width: 100%;
+      max-width: var(--max-width);
+      margin: 0 auto;
+      padding: 1rem 1rem 0;
     }
-    .bar, main {
+    main {
       max-width: var(--max-width);
       margin: 0 auto;
       padding: 0 1rem;
@@ -40,6 +42,15 @@ import { filter, skip } from 'rxjs';
       justify-content: space-between;
       gap: 1rem;
       min-height: 3.5rem;
+      padding: 0.4rem 0.5rem 0.4rem 1.25rem;
+      border: 2.5px solid rgb(255 52 147 / 0.45);
+      border-radius: 9999px;
+      background: rgb(20 18 24 / 0.62);
+      -webkit-backdrop-filter: blur(14px) saturate(1.2);
+      backdrop-filter: blur(14px) saturate(1.2);
+      box-shadow:
+        0 12px 32px rgb(0 0 0 / 0.4),
+        inset 0 1px 0 rgb(255 255 255 / 0.08);
     }
     .brand {
       font-family: 'Clash Display', 'Raleway Variable', sans-serif;
@@ -55,13 +66,19 @@ import { filter, skip } from 'rxjs';
     .brand .cut { color: var(--accent); }
     nav { display: flex; gap: 0.25rem; }
     nav a {
-      padding: 0.5rem 0.75rem;
-      border-radius: var(--radius-button);
+      padding: 0.45rem 1.1rem;
+      border-radius: 9999px;
       color: var(--text);
       text-decoration: none;
       font-weight: 600;
+      transition: background-color 0.15s, box-shadow 0.15s;
     }
-    nav a:hover, nav a.active { background: var(--surface-2); }
+    nav a:hover { background: rgb(255 255 255 / 0.08); }
+    nav a.active {
+      background: #c4246b;
+      color: #fff;
+    }
+    nav a.active:hover { background: #d62a77; }
     :host {
       display: flex;
       flex-direction: column;

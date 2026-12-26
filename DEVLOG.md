@@ -378,3 +378,16 @@
   border (`#c4246b`) matching the "Choose files" button.
 - Clarified in the README that the editor preview reflects edited stats (CS,
   AR, speed and lead-in) live before exporting.
+
+## 2026-12-27
+
+- Updated the file drop zone to a frosted-glass style (translucent dark fill
+  with `backdrop-filter: blur(14px) saturate(1.2)`, rounder corners and a soft
+  shadow) so it blends into the background video instead of looking like a flat
+  opaque box.
+- Redesigned the top header across all pages into a floating pill matching the
+  width and frosted-glass style of the drop zone, with pill-shaped nav links
+  and a solid pink (`#c4246b`) active tab state (removed an initial glow effect
+  the AI added that didn't look good).
+- Increased the translucent pink border on both the header pill and the drop
+  zone to `2.5px`.
