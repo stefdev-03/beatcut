@@ -178,7 +178,7 @@
 - Design: dark theme with CSS variables, Raleway self-hosted through
   `@fontsource-variable/raleway` (no third-party font requests), a pink
   "Choose files" button with a static osu!-style triangle pattern, and a
-  "not affiliated with ppy Pty Ltd" disclaimer. Some of these change are made
+  "not affiliated with ppy Pty Ltd" disclaimer. Some of these changes were made
   due to the initial default look from the AI being very boring and bland.
 - Editor screen, the full import → select → export flow:
   - `plan-section.ts`: the first three steps of a cut (expand, keep objects,
@@ -223,8 +223,8 @@
   select-only combobox, because a native `<select>` can't limit the open list
   to 4 rows (arrows, Home/End, Enter/Space, Escape, Tab, closes on outside
   click). It opens upwards when there's no room below. This went through a
-  couple of changes because some of the initial looks were with blank spots and
-  texts weren't being evenly distributed in the display, which was partly AI fault.
+  couple of changes because some of the initial looks had blank spots and the
+  text wasn't evenly distributed in the display, which was partly the AI's fault.
 - Header brand in Clash Display Bold. The ITF license doesn't allow sharing the
   font through a public repo, so the file is git-ignored and
   `scripts/fetch-font.mts` downloads it from Fontshare in `prestart` /
@@ -243,8 +243,9 @@
   `OffscreenCanvas`. Each library card shows it behind the content at 40%
   opacity. Object URLs are revoked when a set leaves the list. This was also
   tested with a couple of looks. First tested with 70% opacity and grey text, but
-  some of the text and background blended and didnt look good, which is why I went
-  with white text and 40% opacity. The grey text was a AI default which I had to fix manually.
+  some of the text and background blended and didn't look good, which is why I went
+  with white text and 40% opacity. The grey text was an AI default, which I had to
+  fix manually.
 - New logo: the waveform traced into a single SVG path with a diagonal cut,
   also used as the drop-zone mask.
 - Cleanup pass for unused code: removed the unused `@angular/forms`
@@ -294,8 +295,8 @@
   drift. At 0.1x the start of a hit gets smeared (up to ~80 ms).
 - Lock buttons for settings and speed: while locked, a change applies to every
   section and new sections copy it.
-- Made the speed and export panels more compact. This was because AI kept leaving 
-  unused blanks spaces, which is why I had to shorten it.
+- Made the speed and export panels more compact. This was because the AI kept leaving
+  unused blank spaces, which is why I had to shorten them.
 - Deployed the app. Before deploying, a fresh clone of `main` built cleanly
   with `npm ci` + `npm run build`, including the font download. Checked the
   live site afterwards: the font loads; `/map/does-not-exist` loaded directly
@@ -336,10 +337,8 @@
 
 ## 2026-12-26
 
-- Added the 21 December entry and the notes about AI help in the entries for 12,
-  13 and 16 December, because I had left them out before. Throughout the
-  project I gave the AI instructions for scaffolding, tests, styling and
-  debugging.
+- Throughout the project I gave the AI instructions for scaffolding, tests,
+  styling and debugging.
 - Committed `AGENTS.md`. It is the original,plan, so some details changed since.
 - README: maps are stored in IndexedDB, not "local storage", so I corrected
   that.
