@@ -10,7 +10,7 @@ Pick a map, select the part you keep failing, and download it as a new `.osz`. T
 
 Everything runs on your device. There is no server, no account and no upload. Imported maps are saved in this browser's database (IndexedDB) until you delete them. They are copies and don't sync to other devices, so keep your original `.osz` files.
 
-##
+## Guide for how everything works:
 
 ### 1. Import a map
 
