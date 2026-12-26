@@ -339,7 +339,7 @@
 
 - Throughout the project I gave the AI instructions for scaffolding, tests,
   styling and debugging.
-- Committed `AGENTS.md`. It is the original,plan, so some details changed since.
+- Committed `AGENTS.md`. It is the original plan, so some details changed since.
 - README: maps are stored in IndexedDB, not "local storage", so I corrected
   that.
 - The lock buttons for settings and speed were two copies of the same code. They are now one `lock-button` component with its own tests.
