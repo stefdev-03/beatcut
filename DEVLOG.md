@@ -178,7 +178,8 @@
 - Design: dark theme with CSS variables, Raleway self-hosted through
   `@fontsource-variable/raleway` (no third-party font requests), a pink
   "Choose files" button with a static osu!-style triangle pattern, and a
-  "not affiliated with ppy Pty Ltd" disclaimer.
+  "not affiliated with ppy Pty Ltd" disclaimer. Some of these change are made
+  due to the initial default look from the AI being very boring and bland.
 - Editor screen, the full import → select → export flow:
   - `plan-section.ts`: the first three steps of a cut (expand, keep objects,
     audio window) without building the map, cheap enough to run on every drag
@@ -221,7 +222,9 @@
 - Library: the ring was replaced by a difficulty drop-down. It's a custom
   select-only combobox, because a native `<select>` can't limit the open list
   to 4 rows (arrows, Home/End, Enter/Space, Escape, Tab, closes on outside
-  click). It opens upwards when there's no room below.
+  click). It opens upwards when there's no room below. This went through a
+  couple of changes because some of the initial looks were with blank spots and
+  texts weren't being evenly distributed in the display, which was partly AI fault.
 - Header brand in Clash Display Bold. The ITF license doesn't allow sharing the
   font through a public repo, so the file is git-ignored and
   `scripts/fetch-font.mts` downloads it from Fontshare in `prestart` /
@@ -238,7 +241,10 @@
 - Background thumbnails: on import, the set's background is scaled to max
   1280 px and stored as a JPEG blob (~30–160 kB) using `createImageBitmap` +
   `OffscreenCanvas`. Each library card shows it behind the content at 40%
-  opacity. Object URLs are revoked when a set leaves the list.
+  opacity. Object URLs are revoked when a set leaves the list. This was also
+  tested with a couple of looks. First tested with 70% opacity and grey text, but
+  some of the text and background blended and didnt look good, which is why I went
+  with white text and 40% opacity. The grey text was a AI default which I had to fix manually.
 - New logo: the waveform traced into a single SVG path with a diagonal cut,
   also used as the drop-zone mask.
 - Cleanup pass for unused code: removed the unused `@angular/forms`
@@ -253,14 +259,15 @@
 - New empty library state with an "Import maps" button, and a purple
   circle-pattern style for "Import more".
 - Editor header shows the star rating (in gold) and the set's background, like
-  the library cards.
+  the library cards. This is to give it more style and cool looks.
 - Several practice sections in one export (up to 5). Each section becomes its
   own difficulty with its own slice of the song (`practice-1.wav`,
   `practice-2.wav`, …) and its own AR/CS/OD/HP. Changed settings go into the
   difficulty name (e.g. `[Practice 00:13–00:26 AR10 OD9]`), so two
   difficulties of the same range can be told apart. The other sections are
   drawn faintly on the timeline and can be clicked to edit them; numbered round
-  buttons switch between them.
+  buttons switch between them. Currently limited to 5, but there are plans for
+  expanding this to more in the future.
 - Tests for multiple sections: several cuts packed into
   one `.osz`, each with its own audio file; adding up to 5 sections and removing them; every section
   planned; settings kept separate per section; and changed settings in the
@@ -287,7 +294,8 @@
   drift. At 0.1x the start of a hit gets smeared (up to ~80 ms).
 - Lock buttons for settings and speed: while locked, a change applies to every
   section and new sections copy it.
-- Made the speed and export panels more compact.
+- Made the speed and export panels more compact. This was because AI kept leaving 
+  unused blanks spaces, which is why I had to shorten it.
 - Deployed the app. Before deploying, a fresh clone of `main` built cleanly
   with `npm ci` + `npm run build`, including the font download. Checked the
   live site afterwards: the font loads; `/map/does-not-exist` loaded directly
