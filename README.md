@@ -34,7 +34,7 @@ You can add more than one section with the **+** button. Each one becomes its ow
 
 ### 4. Preview the section
 
-Press play to hear the section and see its notes at the same time, like in the osu! editor. Drag the slider to jump to any moment. The preview updates live with your edited settings — including lead-in, circle size (CS), approach rate (AR) and speed — so you can see how the practice map will look and play before exporting.
+Press play to hear the section and see its notes at the same time, like in the osu! editor. Drag the slider to jump to any moment. The preview updates live with your edited settings, including lead-in, circle size (CS), approach rate (AR) and speed, so you can see how the practice map will look and play before exporting.
 
 ![Preview panel with a slider and a stream on the playfield](docs/screenshots/12-preview.png)
 
