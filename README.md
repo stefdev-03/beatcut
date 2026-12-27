@@ -46,13 +46,13 @@ Notes play hitsounds in time with the music. Hover over the music or hitsound ic
 
 ### 5. Adjust the difficulty
 
-Change AR, CS, OD and HP from 0 to 10. Any value that differs from the original shows what it was, and Reset to original puts everything back.
+Change AR, CS, OD and HP from 0 to 10. Changed values are highlighted in gold (with sliders shifting red when harder and green when easier), and **Reset** puts everything back.
 
 ![Difficulty settings with changed values](docs/screenshots/05-difficulty-settings.png)
 
 ### 6. Change the speed
 
-Slow a section down to learn it or speed it up to overtrain it, anywhere from 0.1x to 2x. The new BPM, length, AR and OD are shown before you export, and **Reset to 1x** puts the speed back.
+Slow a section down to learn it or speed it up to overtrain it, anywhere from 0.1x to 2x. The new BPM, length, AR and OD are shown before you export, and **Reset** puts the speed back.
 
 ![Speed panel set to 1.25x](docs/screenshots/06-speed.png)
 
