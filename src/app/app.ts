@@ -9,6 +9,7 @@ import { filter, skip } from 'rxjs';
   host: {
     '(document:keydown.escape)': 'closeMenu()',
     '(document:click)': 'onDocumentClick($event)',
+    '(window:scroll)': 'onWindowScroll()',
   },
   template: `
     <header #header>
@@ -56,6 +57,21 @@ import { filter, skip } from 'rxjs';
       <router-outlet />
     </main>
     <p class="disclaimer">not affiliated or endorsed by ppy Pty Ltd</p>
+    <button
+      type="button"
+      class="back-to-top"
+      [class.visible]="showBackToTop()"
+      [tabIndex]="showBackToTop() ? 0 : -1"
+      [attr.aria-hidden]="!showBackToTop()"
+      aria-label="Back to top"
+      title="Back to top"
+      (click)="scrollToTop()"
+    >
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <line x1="12" y1="19" x2="12" y2="5" />
+        <polyline points="6 11 12 5 18 11" />
+      </svg>
+    </button>
   `,
   styles: `
     header {
@@ -182,6 +198,38 @@ import { filter, skip } from 'rxjs';
       font-size: 0.75rem;
       text-align: center;
     }
+    .back-to-top {
+      position: fixed;
+      right: 1.25rem;
+      bottom: 1.25rem;
+      z-index: 30;
+      width: 2.75rem;
+      height: 2.75rem;
+      min-height: 0;
+      padding: 0;
+      border: 1.5px solid rgb(255 52 147 / 0.5);
+      border-radius: var(--radius);
+      background: rgb(20 18 24 / 0.82);
+      -webkit-backdrop-filter: blur(10px);
+      backdrop-filter: blur(10px);
+      color: var(--text);
+      box-shadow: 0 6px 20px rgb(0 0 0 / 0.45);
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+      transform: translateY(6px);
+      transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s, border-color 0.15s, background-color 0.15s;
+    }
+    .back-to-top.visible {
+      opacity: 1;
+      visibility: visible;
+      pointer-events: auto;
+      transform: translateY(0);
+    }
+    .back-to-top:hover {
+      border-color: var(--accent);
+      background: rgb(38 34 47 / 0.95);
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -189,6 +237,7 @@ export class App {
   private readonly header = viewChild.required<ElementRef<HTMLElement>>('header');
   private readonly main = viewChild.required<ElementRef<HTMLElement>>('main');
   protected readonly menuOpen = signal(false);
+  protected readonly showBackToTop = signal(false);
 
   constructor() {
     const router = inject(Router);
@@ -225,5 +274,14 @@ export class App {
     if (target && !this.header().nativeElement.contains(target)) {
       this.menuOpen.set(false);
     }
+  }
+
+  protected onWindowScroll(): void {
+    this.showBackToTop.set(window.scrollY >= 80);
+  }
+
+  protected scrollToTop(): void {
+    const reduced = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
+    window.scrollTo({ top: 0, behavior: reduced ? 'instant' : 'smooth' });
   }
 }

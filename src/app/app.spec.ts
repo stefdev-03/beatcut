@@ -73,4 +73,31 @@ describe('App', () => {
     expect(toggle?.getAttribute('aria-expanded')).toBe('false');
     expect(compiled.querySelector('#mobile-nav')).toBeNull();
   });
+
+  it('should show the back-to-top button after scrolling and scroll smoothly to the top on click', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const btn = compiled.querySelector<HTMLButtonElement>('.back-to-top');
+
+    expect(btn).not.toBeNull();
+    expect(btn?.classList.contains('visible')).toBe(false);
+
+    const scrollSpy = vi.spyOn(window, 'scrollTo').mockImplementation(() => {});
+    Object.defineProperty(window, 'scrollY', { value: 120, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    expect(btn?.classList.contains('visible')).toBe(true);
+
+    btn?.click();
+    expect(scrollSpy).toHaveBeenCalledWith({ top: 0, behavior: 'smooth' });
+
+    Object.defineProperty(window, 'scrollY', { value: 0, configurable: true });
+    window.dispatchEvent(new Event('scroll'));
+    fixture.detectChanges();
+
+    expect(btn?.classList.contains('visible')).toBe(false);
+    scrollSpy.mockRestore();
+  });
 });

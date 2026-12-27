@@ -478,3 +478,4 @@
   - Fixed Difficulty settings not turning AR/OD gold or shifting slider colour
     when speed rate changes affected them, by comparing against the map's
     `originalSettings` instead of `originalAtRate()`.
+- Added "back to top" button for users who scroll down the page a bit further than usual.
