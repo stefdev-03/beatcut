@@ -291,11 +291,7 @@ export interface SectionSummaryItem {
       color: var(--accent);
     }
     @media (max-width: 560px) {
-      .switcher { width: 100%; }
-      .combo { flex: 1 1 10rem; }
-      .trigger { width: 100%; justify-content: space-between; }
       .list { left: 0; right: auto; }
-      .divider { display: none; }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

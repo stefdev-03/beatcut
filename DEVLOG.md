@@ -450,3 +450,7 @@
 - Added unit tests with AI assistance for safe `.osz` naming, `.osu` collision
   disambiguation, audio deduplication, 12+ sections, duplicating, timestamp
   locking, and the section switcher (259 tests).
+- Fixed a UI bug for mobile view where buttons don't arrange properly (the
+  section switcher combobox stretched to 100% width and pushed the add,
+  duplicate, remove and lock buttons out of alignment) and updated the mobile
+  editor README screenshot.
