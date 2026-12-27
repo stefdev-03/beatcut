@@ -468,3 +468,13 @@
     settings grid so the AR/CS/OD/HP sliders fill the full width and the number
     inputs align flush with the right edge on desktop, moving `"was …"` directly
     under the changed number input only when modified.
+- Follow-up UI and bug fixes in the editor:
+  - Removed the `"was …"` original-value labels in the Difficulty settings panel
+    since the gold highlight and slider colour shift already show when a stat
+    differs from the original.
+  - Changed the Speed panel's rate row grid from `10.5rem 1fr 6rem` to
+    `auto 1fr 6rem` to remove the extra blank space between `Rate` and the
+    slider.
+  - Fixed Difficulty settings not turning AR/OD gold or shifting slider colour
+    when speed rate changes affected them, by comparing against the map's
+    `originalSettings` instead of `originalAtRate()`.

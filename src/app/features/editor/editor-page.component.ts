@@ -184,7 +184,7 @@ import { formatClock } from '../../core/time-format';
             <app-difficulty-settings
               [settings]="store.writtenSettings()"
               (settingsChange)="store.setWrittenSettings($event)"
-              [original]="store.originalAtRate() ?? s.originalSettings"
+              [original]="s.originalSettings"
             />
           </section>
 

@@ -84,7 +84,7 @@ export interface SpeedStat {
     :host { display: flex; flex-direction: column; gap: 1rem; }
     .row {
       display: grid;
-      grid-template-columns: 10.5rem 1fr 6rem;
+      grid-template-columns: auto 1fr 6rem;
       align-items: start;
       gap: 0.75rem;
       --drift-color: #ff3b3b;
