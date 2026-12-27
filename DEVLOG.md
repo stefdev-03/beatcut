@@ -454,3 +454,17 @@
   section switcher combobox stretched to 100% width and pushed the add,
   duplicate, remove and lock buttons out of alignment) and updated the mobile
   editor README screenshot.
+- Made small responsive UI tweaks in the editor panels:
+  - Grouped the Section header navigation (`<`, dropdown, `>`) and action buttons
+    (`+`, duplicate, `-`, divider and timestamp lock) so they wrap cleanly into
+    two rows at the narrowest mobile widths instead of leaving the lock button
+    on a separate third row.
+  - Shortened `Reset to original` and `Reset to 1x` to `Reset` (keeping
+    descriptive `aria-label` / `title` attributes) and adjusted `.section-head`
+    flex sizing so `Difficulty settings` wraps onto two lines on the left while
+    `Reset` and the section/lock button stay side-by-side in the top-right
+    corner, matching the Speed panel.
+  - Removed the always-reserved right-hand `"was …"` column in the Difficulty
+    settings grid so the AR/CS/OD/HP sliders fill the full width and the number
+    inputs align flush with the right edge on desktop, moving `"was …"` directly
+    under the changed number input only when modified.

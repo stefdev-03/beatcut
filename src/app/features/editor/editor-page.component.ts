@@ -63,7 +63,7 @@ import { formatClock } from '../../core/time-format';
           </header>
 
           <section class="panel" aria-labelledby="section-heading">
-            <div class="section-head section-head-wrap">
+            <div class="section-head">
               <h2 id="section-heading">
                 Section
                 @if (store.sectionLocked()) {
@@ -80,16 +80,17 @@ import { formatClock } from '../../core/time-format';
                   (add)="store.addSection()"
                   (duplicate)="store.duplicateSection()"
                   (remove)="store.removeSection()"
-                />
-                <span class="section-divider" aria-hidden="true"></span>
-                <app-lock-button
-                  subject="timestamps"
-                  [sectionNumber]="store.activeIndex() + 1"
-                  [sectionCount]="store.sections().length"
-                  [showNumber]="false"
-                  [locked]="store.sectionLocked()"
-                  (lockedChange)="store.setSectionLocked($event)"
-                />
+                >
+                  <span class="section-divider" aria-hidden="true"></span>
+                  <app-lock-button
+                    subject="timestamps"
+                    [sectionNumber]="store.activeIndex() + 1"
+                    [sectionCount]="store.sections().length"
+                    [showNumber]="false"
+                    [locked]="store.sectionLocked()"
+                    (lockedChange)="store.setSectionLocked($event)"
+                  />
+                </app-section-switcher>
               </div>
             </div>
             <app-section-timeline
@@ -164,10 +165,12 @@ import { formatClock } from '../../core/time-format';
                 <button
                   type="button"
                   class="reset-button"
+                  aria-label="Reset difficulty settings to original"
+                  title="Reset to original"
                   [disabled]="!settingsChanged()"
                   (click)="store.resetSettings()"
                 >
-                  Reset to original
+                  Reset
                 </button>
                 <app-lock-button
                   subject="settings"
@@ -199,10 +202,12 @@ import { formatClock } from '../../core/time-format';
                 <button
                   type="button"
                   class="reset-button"
+                  aria-label="Reset speed to 1x"
+                  title="Reset to 1x"
                   [disabled]="store.rate() === 1"
                   (click)="store.setRate(1)"
                 >
-                  Reset to 1x
+                  Reset
                 </button>
                 <app-lock-button
                   subject="speed"
@@ -279,13 +284,13 @@ import { formatClock } from '../../core/time-format';
     /* Section buttons sit on the heading's line, so they take no extra room. */
     .section-head {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       justify-content: space-between;
       gap: 0.5rem;
       margin-bottom: 0.75rem;
     }
-    .section-head-wrap { flex-wrap: wrap; }
-    .section-head h2 { margin: 0; }
+    .section-head h2 { margin: 0; flex: 1 1 4.5rem; }
     .section-controls {
       display: flex;
       flex-wrap: wrap;
@@ -305,6 +310,7 @@ import { formatClock } from '../../core/time-format';
       padding: 0 0.65rem;
       border-radius: 9999px;
       font-size: 0.8125rem;
+      white-space: nowrap;
     }
     .preview-stepper {
       display: inline-flex;

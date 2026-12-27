@@ -56,11 +56,9 @@ const ROWS: readonly SettingRow[] = [
             [value]="settings()[row.key]"
             (change)="commitNumber(row.key, number)"
           />
-          <span class="original" [attr.aria-hidden]="settings()[row.key] === original()[row.key]">
-            @if (settings()[row.key] !== original()[row.key]) {
-              was <strong>{{ original()[row.key] }}</strong>
-            }
-          </span>
+          @if (settings()[row.key] !== original()[row.key]) {
+            <span class="original">was <strong>{{ original()[row.key] }}</strong></span>
+          }
         </div>
       }
     </div>
@@ -69,9 +67,9 @@ const ROWS: readonly SettingRow[] = [
     .rows { display: flex; flex-direction: column; gap: 0.5rem; }
     .row {
       display: grid;
-      grid-template-columns: 10.5rem 1fr 4.75rem 4rem;
+      grid-template-columns: 10.5rem 1fr 4.75rem;
       align-items: center;
-      gap: 0.75rem;
+      gap: 0.25rem 0.75rem;
     }
     .name { display: flex; gap: 0.5rem; align-items: baseline; }
     .name strong { width: 1.75rem; }
@@ -88,12 +86,17 @@ const ROWS: readonly SettingRow[] = [
     .row { --drift-color: #ff3b3b; }
     .row.easier { --drift-color: #2fd16b; }
     .number { width: 100%; font-variant-numeric: tabular-nums lining-nums; }
-    .original { font-size: 0.8125rem; white-space: nowrap; }
+    .original {
+      grid-column: 3;
+      justify-self: end;
+      font-size: 0.8125rem;
+      color: var(--text-muted);
+      white-space: nowrap;
+    }
     @media (max-width: 40rem) {
       .row { grid-template-columns: 1fr 4.75rem; }
       .name { grid-column: 1 / -1; }
-      .original { grid-column: 1 / -1; }
-      .original:empty { display: none; }
+      .original { grid-column: 2; }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,

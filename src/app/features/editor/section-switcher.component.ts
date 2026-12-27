@@ -26,142 +26,155 @@ export interface SectionSummaryItem {
   host: { '(focusout)': 'onFocusOut($event)' },
   template: `
     <div class="switcher" role="group" aria-label="Practice sections">
-      <button
-        type="button"
-        class="tool"
-        aria-label="Previous section"
-        title="Previous section"
-        [disabled]="disabled() || activeIndex() <= 0"
-        (click)="selectSection.emit(activeIndex() - 1)"
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
-      </button>
-
-      <div class="combo">
+      <div class="group">
         <button
-          #trigger
           type="button"
-          class="trigger"
-          [class.open]="open()"
-          role="combobox"
-          aria-haspopup="listbox"
-          aria-label="Select practice section"
-          [attr.aria-expanded]="open()"
-          aria-controls="section-switcher-list"
-          [attr.aria-activedescendant]="open() && highlighted() >= 0 ? optionId(highlighted()) : null"
-          [disabled]="disabled()"
-          (click)="toggle()"
-          (keydown)="onKey($event)"
+          class="tool"
+          aria-label="Previous section"
+          title="Previous section"
+          [disabled]="disabled() || activeIndex() <= 0"
+          (click)="selectSection.emit(activeIndex() - 1)"
         >
-          @if (current(); as item) {
-            @if (item.hasError) {
-              <span class="error-dot" aria-hidden="true"></span>
-            }
-            <span class="trigger-text">
-              <strong class="index">{{ activeIndex() + 1 }}</strong>
-              <span class="of">/ {{ items().length }}</span>
-            </span>
-          }
-          <span class="caret" aria-hidden="true"></span>
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
         </button>
 
-        @if (open()) {
-          <ul
-            #list
-            id="section-switcher-list"
-            class="list"
-            role="listbox"
-            aria-label="Practice sections"
+        <div class="combo">
+          <button
+            #trigger
+            type="button"
+            class="trigger"
+            [class.open]="open()"
+            role="combobox"
+            aria-haspopup="listbox"
+            aria-label="Select practice section"
+            [attr.aria-expanded]="open()"
+            aria-controls="section-switcher-list"
+            [attr.aria-activedescendant]="open() && highlighted() >= 0 ? optionId(highlighted()) : null"
+            [disabled]="disabled()"
+            (click)="toggle()"
+            (keydown)="onKey($event)"
           >
-            @for (item of items(); track item.index) {
-              <li
-                role="option"
-                class="option"
-                [id]="optionId(item.index)"
-                [class.highlighted]="item.index === highlighted()"
-                [class.selected]="item.index === activeIndex()"
-                [attr.aria-selected]="item.index === activeIndex()"
-                (mousedown)="$event.preventDefault()"
-                (mouseenter)="highlighted.set(item.index)"
-                (click)="choose(item.index)"
-              >
-                <span class="opt-main">
-                  @if (item.hasError) {
-                    <span class="error-dot" title="Section has no notes" aria-hidden="true"></span>
-                  }
-                  <strong class="opt-num">{{ item.index + 1 }}:</strong>
-                  <span class="opt-range">{{ item.range }}</span>
-                </span>
-                @if (item.rateLabel || item.settingsLabel) {
-                  <span class="opt-badges">
-                    @if (item.rateLabel) {
-                      <span class="badge rate-badge">{{ item.rateLabel }}</span>
-                    }
-                    @if (item.settingsLabel) {
-                      <span class="badge">{{ item.settingsLabel }}</span>
-                    }
-                  </span>
-                }
-              </li>
+            @if (current(); as item) {
+              @if (item.hasError) {
+                <span class="error-dot" aria-hidden="true"></span>
+              }
+              <span class="trigger-text">
+                <strong class="index">{{ activeIndex() + 1 }}</strong>
+                <span class="of">/ {{ items().length }}</span>
+              </span>
             }
-          </ul>
-        }
-      </div>
+            <span class="caret" aria-hidden="true"></span>
+          </button>
 
-      <button
-        type="button"
-        class="tool"
-        aria-label="Next section"
-        title="Next section"
-        [disabled]="disabled() || activeIndex() >= items().length - 1"
-        (click)="selectSection.emit(activeIndex() + 1)"
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
-      </button>
+          @if (open()) {
+            <ul
+              #list
+              id="section-switcher-list"
+              class="list"
+              role="listbox"
+              aria-label="Practice sections"
+            >
+              @for (item of items(); track item.index) {
+                <li
+                  role="option"
+                  class="option"
+                  [id]="optionId(item.index)"
+                  [class.highlighted]="item.index === highlighted()"
+                  [class.selected]="item.index === activeIndex()"
+                  [attr.aria-selected]="item.index === activeIndex()"
+                  (mousedown)="$event.preventDefault()"
+                  (mouseenter)="highlighted.set(item.index)"
+                  (click)="choose(item.index)"
+                >
+                  <span class="opt-main">
+                    @if (item.hasError) {
+                      <span class="error-dot" title="Section has no notes" aria-hidden="true"></span>
+                    }
+                    <strong class="opt-num">{{ item.index + 1 }}:</strong>
+                    <span class="opt-range">{{ item.range }}</span>
+                  </span>
+                  @if (item.rateLabel || item.settingsLabel) {
+                    <span class="opt-badges">
+                      @if (item.rateLabel) {
+                        <span class="badge rate-badge">{{ item.rateLabel }}</span>
+                      }
+                      @if (item.settingsLabel) {
+                        <span class="badge">{{ item.settingsLabel }}</span>
+                      }
+                    </span>
+                  }
+                </li>
+              }
+            </ul>
+          }
+        </div>
+
+        <button
+          type="button"
+          class="tool"
+          aria-label="Next section"
+          title="Next section"
+          [disabled]="disabled() || activeIndex() >= items().length - 1"
+          (click)="selectSection.emit(activeIndex() + 1)"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+        </button>
+      </div>
 
       <span class="divider" aria-hidden="true"></span>
 
-      <button
-        type="button"
-        class="tool"
-        aria-label="Add section"
-        title="Add section"
-        [disabled]="disabled()"
-        (click)="add.emit()"
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-      </button>
+      <div class="group">
+        <button
+          type="button"
+          class="tool"
+          aria-label="Add section"
+          title="Add section"
+          [disabled]="disabled()"
+          (click)="add.emit()"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
+        </button>
 
-      <button
-        type="button"
-        class="tool"
-        [attr.aria-label]="'Duplicate section ' + (activeIndex() + 1)"
-        [title]="'Duplicate section ' + (activeIndex() + 1)"
-        [disabled]="disabled()"
-        (click)="duplicate.emit()"
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true">
-          <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.2" />
-          <path d="M10.5 5.5V4.2A1.2 1.2 0 0 0 9.3 3H4.2A1.2 1.2 0 0 0 3 4.2v5.1a1.2 1.2 0 0 0 1.2 1.2h1.3" />
-        </svg>
-      </button>
+        <button
+          type="button"
+          class="tool"
+          [attr.aria-label]="'Duplicate section ' + (activeIndex() + 1)"
+          [title]="'Duplicate section ' + (activeIndex() + 1)"
+          [disabled]="disabled()"
+          (click)="duplicate.emit()"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true">
+            <rect x="5.5" y="5.5" width="7.5" height="7.5" rx="1.2" />
+            <path d="M10.5 5.5V4.2A1.2 1.2 0 0 0 9.3 3H4.2A1.2 1.2 0 0 0 3 4.2v5.1a1.2 1.2 0 0 0 1.2 1.2h1.3" />
+          </svg>
+        </button>
 
-      <button
-        type="button"
-        class="tool"
-        [attr.aria-label]="'Remove section ' + (activeIndex() + 1)"
-        [title]="'Remove section ' + (activeIndex() + 1)"
-        [disabled]="disabled() || !canRemove()"
-        (click)="remove.emit()"
-      >
-        <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
-      </button>
+        <button
+          type="button"
+          class="tool"
+          [attr.aria-label]="'Remove section ' + (activeIndex() + 1)"
+          [title]="'Remove section ' + (activeIndex() + 1)"
+          [disabled]="disabled() || !canRemove()"
+          (click)="remove.emit()"
+        >
+          <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
+        </button>
+
+        <ng-content />
+      </div>
     </div>
   `,
   styles: `
     :host { display: block; min-width: 0; max-width: 100%; }
     .switcher {
       display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.35rem 0.25rem;
+      max-width: 100%;
+    }
+    .group {
+      display: inline-flex;
       flex-wrap: wrap;
       align-items: center;
       gap: 0.25rem;
@@ -292,6 +305,10 @@ export interface SectionSummaryItem {
     }
     @media (max-width: 560px) {
       .list { left: 0; right: auto; }
+    }
+    @media (max-width: 420px) {
+      .switcher { column-gap: 0.5rem; }
+      .divider { display: none; }
     }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
