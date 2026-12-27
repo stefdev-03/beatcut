@@ -10,13 +10,15 @@ Pick a map, select the part you keep failing, and download it as a new `.osz`. T
 
 Everything runs on your device. There is no server, no account and no upload. Imported maps are saved in this browser's database (IndexedDB) until you delete them. They are copies and don't sync to other devices, so keep your original `.osz` files.
 
+If you have any questions about how beat!cut works, check the **FAQ** page in the app for answers.
+
 ## Guide for how everything works:
 
 ### 1. Import a map
 
 Drop one or more `.osz` files on the page or choose them with the file button. Every osu!standard difficulty in the set is read and the set is added to your library.
 
-![Import screen after adding a map](docs/screenshots/02-imported.png)
+![Import screen](docs/screenshots/02-imported.png)
 
 ### 2. Choose a difficulty
 

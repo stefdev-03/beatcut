@@ -33,6 +33,11 @@ describe('App', () => {
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Library');
   });
 
+  it('should render the FAQ page at /faq', async () => {
+    const harness = await RouterTestingHarness.create('/faq');
+    expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('FAQ');
+  });
+
   it('should show "not found" for an unknown difficulty id', async () => {
     const harness = await RouterTestingHarness.create('/map/abc-123');
     await harness.fixture.whenStable();
@@ -44,5 +49,28 @@ describe('App', () => {
     const harness = await RouterTestingHarness.create('/does-not-exist');
     expect(TestBed.inject(Router).url).toBe('/');
     expect(harness.routeNativeElement?.querySelector('h1')?.textContent).toContain('Import');
+  });
+
+  it('should toggle the mobile navigation menu when the burger button is clicked', () => {
+    const fixture = TestBed.createComponent(App);
+    fixture.detectChanges();
+    const compiled = fixture.nativeElement as HTMLElement;
+    const toggle = compiled.querySelector<HTMLButtonElement>('.menu-toggle');
+
+    expect(toggle).not.toBeNull();
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(compiled.querySelector('#mobile-nav')).toBeNull();
+
+    toggle?.click();
+    fixture.detectChanges();
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('true');
+    expect(compiled.querySelectorAll('#mobile-nav a').length).toBe(3);
+
+    toggle?.click();
+    fixture.detectChanges();
+
+    expect(toggle?.getAttribute('aria-expanded')).toBe('false');
+    expect(compiled.querySelector('#mobile-nav')).toBeNull();
   });
 });

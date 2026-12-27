@@ -397,3 +397,20 @@
   width (`12rem`) and consistent metadata grid tracks so every card lines up.
 - Adjusted the header bar and nav link corners from pill-shaped (`9999px`) to
   match the drop zone (`12px`) and its button (`10px`).
+- Added a lazy-loaded FAQ page (`/faq`) next to Library in the top navigation
+  bar with 11 expandable accordion Q&As based on the README. Styled with the
+  frosted-glass + pink-bordered container, `#121212` rounded cards with circular
+  `+` / `×` toggle buttons, plain white text with bold key terms, the looping
+  background video, and an `sr-only` heading matching the other pages.
+- Fixed a header overflow bug on narrow screens (`<= 560px`) where adding the
+  third nav link caused items to clip outside the header bar. Replaced the
+  inline links at narrow widths with a burger menu button that opens a compact,
+  right-aligned floating dropdown (closes on link click, navigation, outside
+  click or `Escape`).
+- Retook the outdated README screenshots (`02-imported.png`,
+  `03-library-difficulties.png`, `04-editor.png`, `11-mobile-library.png`) to
+  reflect the redesigned header, drop zone, background video, snowfall and
+  library card alignment fix, and added a note in the README pointing readers to
+  the FAQ page for questions.
+- Added unit tests for the FAQ accordion, `/faq` route and mobile burger menu
+  toggle (244 tests).
