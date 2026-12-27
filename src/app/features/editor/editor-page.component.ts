@@ -2,22 +2,25 @@ import { ChangeDetectionStrategy, Component, computed, effect, inject, input, si
 import { RouterLink } from '@angular/router';
 import { StatusMessageComponent } from '../../shared/status-message.component';
 import { DifficultySettingsComponent } from './difficulty-settings.component';
-import { EditorStore, MAX_LEAD_IN_MS, MAX_OFFSET_MS, MIN_SECTION_MS } from './editor.store';
+import { EditorStore, MAX_LEAD_IN_MS, MAX_OFFSET_MS, MIN_SECTION_MS, settingsLabel } from './editor.store';
 import { ExportPanelComponent } from './export-panel.component';
 import { LockButtonComponent } from './lock-button.component';
 import { PreviewPlayerComponent } from './preview-player.component';
 import { SectionInputsComponent } from './section-inputs.component';
+import { SectionSummaryItem, SectionSwitcherComponent } from './section-switcher.component';
 import { SectionTimelineComponent } from './section-timeline.component';
 import { SpeedSettingsComponent, SpeedStat } from './speed-settings.component';
-import { approachRateAtRate, overallDifficultyAtRate } from '../../core/difficulty/rate';
+import { approachRateAtRate, formatRate, overallDifficultyAtRate, settingsAtRate } from '../../core/difficulty/rate';
 import { previewClip, samePreviewClip } from '../../core/audio/preview-clip';
 import { SETTING_MAX } from '../../core/difficulty/apply-settings';
+import { formatClock } from '../../core/time-format';
 
 @Component({
   selector: 'app-editor-page',
   imports: [
     RouterLink,
     StatusMessageComponent,
+    SectionSwitcherComponent,
     SectionTimelineComponent,
     SectionInputsComponent,
     PreviewPlayerComponent,
@@ -60,42 +63,33 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
           </header>
 
           <section class="panel" aria-labelledby="section-heading">
-            <div class="section-head">
-              <h2 id="section-heading">Section</h2>
-              <div class="section-tools" role="group" aria-label="Sections">
-                @for (section of store.sections(); track $index) {
-                  <button
-                    type="button"
-                    class="tool"
-                    [class.active]="$index === store.activeIndex()"
-                    [attr.aria-pressed]="$index === store.activeIndex()"
-                    [attr.aria-label]="'Section ' + ($index + 1)"
-                    [disabled]="store.exporting()"
-                    (click)="store.selectSection($index)"
-                  >
-                    {{ $index + 1 }}
-                  </button>
+            <div class="section-head section-head-wrap">
+              <h2 id="section-heading">
+                Section
+                @if (store.sectionLocked()) {
+                  <span class="sr-only">timestamps shared for every section</span>
                 }
-                <button
-                  type="button"
-                  class="tool"
-                  aria-label="Add section"
-                  title="Add section"
-                  [disabled]="!store.canAddSection() || store.exporting()"
-                  (click)="store.addSection()"
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M8 3v10M3 8h10" /></svg>
-                </button>
-                <button
-                  type="button"
-                  class="tool"
-                  [attr.aria-label]="'Remove section ' + (store.activeIndex() + 1)"
-                  [title]="'Remove section ' + (store.activeIndex() + 1)"
-                  [disabled]="!store.canRemoveSection() || store.exporting()"
-                  (click)="store.removeSection()"
-                >
-                  <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M3 8h10" /></svg>
-                </button>
+              </h2>
+              <div class="section-controls">
+                <app-section-switcher
+                  [items]="sectionItems()"
+                  [activeIndex]="store.activeIndex()"
+                  [canRemove]="store.canRemoveSection()"
+                  [disabled]="store.exporting()"
+                  (selectSection)="store.selectSection($event)"
+                  (add)="store.addSection()"
+                  (duplicate)="store.duplicateSection()"
+                  (remove)="store.removeSection()"
+                />
+                <span class="section-divider" aria-hidden="true"></span>
+                <app-lock-button
+                  subject="timestamps"
+                  [sectionNumber]="store.activeIndex() + 1"
+                  [sectionCount]="store.sections().length"
+                  [showNumber]="false"
+                  [locked]="store.sectionLocked()"
+                  (lockedChange)="store.setSectionLocked($event)"
+                />
               </div>
             </div>
             <app-section-timeline
@@ -103,9 +97,6 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
               [durationMs]="s.timelineEndMs"
               [section]="store.section()"
               (sectionChange)="store.setSection($event)"
-              [sections]="store.sections()"
-              [activeIndex]="store.activeIndex()"
-              (activate)="store.selectSection($event)"
               [expandedSection]="expandedSection()"
               [audioStartMs]="audioStartMs()"
               [minSectionMs]="minSectionMs"
@@ -128,21 +119,33 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
           <section class="panel" aria-labelledby="preview-heading">
             <div class="section-head">
               <h2 id="preview-heading">Preview</h2>
-              <div class="section-tools" role="group" aria-label="Section to preview">
-                @for (section of store.sections(); track $index) {
+              @if (store.sections().length > 1) {
+                <div class="preview-stepper" role="group" aria-label="Section to preview">
                   <button
                     type="button"
                     class="tool"
-                    [class.active]="$index === store.activeIndex()"
-                    [attr.aria-pressed]="$index === store.activeIndex()"
-                    [attr.aria-label]="'Preview section ' + ($index + 1)"
-                    [disabled]="store.exporting()"
-                    (click)="store.selectSection($index)"
+                    aria-label="Previous section to preview"
+                    title="Previous section"
+                    [disabled]="store.exporting() || store.activeIndex() <= 0"
+                    (click)="store.selectSection(store.activeIndex() - 1)"
                   >
-                    {{ $index + 1 }}
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M10 3.5 5.5 8l4.5 4.5" /></svg>
                   </button>
-                }
-              </div>
+                  <span class="stepper-label" aria-live="polite">
+                    {{ store.activeIndex() + 1 }} / {{ store.sections().length }}
+                  </span>
+                  <button
+                    type="button"
+                    class="tool"
+                    aria-label="Next section to preview"
+                    title="Next section"
+                    [disabled]="store.exporting() || store.activeIndex() >= store.sections().length - 1"
+                    (click)="store.selectSection(store.activeIndex() + 1)"
+                  >
+                    <svg viewBox="0 0 16 16" aria-hidden="true"><path d="M6 3.5 10.5 8 6 12.5" /></svg>
+                  </button>
+                </div>
+              }
             </div>
             <app-preview-player [clip]="previewClip()" [map]="store.previewMap()" [hits]="store.previewHits()" [songBytes]="songBytes()" />
           </section>
@@ -157,18 +160,28 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
                   <span class="sr-only">for section {{ store.activeIndex() + 1 }}</span>
                 }
               </h2>
-              <app-lock-button
-                subject="settings"
-                [sectionNumber]="store.activeIndex() + 1"
-                [locked]="store.settingsLocked()"
-                (lockedChange)="store.setSettingsLocked($event)"
-              />
+              <div class="section-controls">
+                <button
+                  type="button"
+                  class="reset-button"
+                  [disabled]="!settingsChanged()"
+                  (click)="store.resetSettings()"
+                >
+                  Reset to original
+                </button>
+                <app-lock-button
+                  subject="settings"
+                  [sectionNumber]="store.activeIndex() + 1"
+                  [sectionCount]="store.sections().length"
+                  [locked]="store.settingsLocked()"
+                  (lockedChange)="store.setSettingsLocked($event)"
+                />
+              </div>
             </div>
             <app-difficulty-settings
               [settings]="store.writtenSettings()"
               (settingsChange)="store.setWrittenSettings($event)"
               [original]="store.originalAtRate() ?? s.originalSettings"
-              (reset)="store.resetSettings()"
             />
           </section>
 
@@ -182,12 +195,23 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
                   <span class="sr-only">for section {{ store.activeIndex() + 1 }}</span>
                 }
               </h2>
-              <app-lock-button
-                subject="speed"
-                [sectionNumber]="store.activeIndex() + 1"
-                [locked]="store.rateLocked()"
-                (lockedChange)="store.setRateLocked($event)"
-              />
+              <div class="section-controls">
+                <button
+                  type="button"
+                  class="reset-button"
+                  [disabled]="store.rate() === 1"
+                  (click)="store.setRate(1)"
+                >
+                  Reset to 1x
+                </button>
+                <app-lock-button
+                  subject="speed"
+                  [sectionNumber]="store.activeIndex() + 1"
+                  [sectionCount]="store.sections().length"
+                  [locked]="store.rateLocked()"
+                  (lockedChange)="store.setRateLocked($event)"
+                />
+              </div>
             </div>
             <app-speed-settings
               [rate]="store.rate()"
@@ -202,6 +226,8 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
               [plan]="plan()"
               [planError]="planError()"
               [difficultyCount]="store.sections().length"
+              [estimatedExportBytes]="store.estimatedExportBytes()"
+              [largeExportWarning]="store.largeExportWarning()"
               [activeNumber]="store.activeIndex() + 1"
               [rate]="store.rate()"
               [state]="store.exportState()"
@@ -258,8 +284,41 @@ import { SETTING_MAX } from '../../core/difficulty/apply-settings';
       gap: 0.5rem;
       margin-bottom: 0.75rem;
     }
+    .section-head-wrap { flex-wrap: wrap; }
     .section-head h2 { margin: 0; }
-    .section-tools { display: flex; gap: 0.25rem; }
+    .section-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 0.25rem;
+      max-width: 100%;
+    }
+    .section-divider {
+      width: 1px;
+      height: 1.25rem;
+      margin: 0 0.125rem;
+      background: var(--border);
+    }
+    .reset-button {
+      height: 2rem;
+      min-height: 0;
+      padding: 0 0.65rem;
+      border-radius: 9999px;
+      font-size: 0.8125rem;
+    }
+    .preview-stepper {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+    }
+    .stepper-label {
+      min-width: 3.25rem;
+      text-align: center;
+      font-size: 0.8125rem;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums lining-nums;
+      color: var(--text);
+    }
     .inputs { display: block; margin-top: 1rem; }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
@@ -274,6 +333,33 @@ export class EditorPageComponent {
   protected readonly maxOffsetMs = MAX_OFFSET_MS;
   /** True while a timeline handle or the section is being dragged. */
   protected readonly dragging = signal(false);
+
+  /** Summaries of every section for the section switcher dropdown. */
+  protected readonly sectionItems = computed<SectionSummaryItem[]>(() => {
+    const session = this.store.session();
+    const sections = this.store.sections();
+    const rates = this.store.sectionRates();
+    const settingsList = this.store.sectionSettings();
+    const plans = this.store.plans();
+    return sections.map((section, index) => {
+      const rate = rates[index] ?? 1;
+      const settings = settingsList[index];
+      const plan = plans[index];
+      return {
+        index,
+        range: `${formatClock(section.startMs)}–${formatClock(section.endMs)}`,
+        rateLabel: rate !== 1 ? formatRate(rate) : '',
+        settingsLabel:
+          session && settings
+            ? settingsLabel(
+                settingsAtRate(settings, rate),
+                settingsAtRate(session.originalSettings, rate),
+              )
+            : '',
+        hasError: plan ? !plan.ok : false,
+      };
+    });
+  });
 
   /** Plan of the edited section, for the timeline and inputs. */
   private readonly activePlan = computed(() => {
@@ -311,6 +397,19 @@ export class EditorPageComponent {
   protected readonly loadError = computed(() => {
     const state = this.store.loadState();
     return state.status === 'error' ? state.message : '';
+  });
+
+  protected readonly settingsChanged = computed(() => {
+    const session = this.store.session();
+    if (!session) return false;
+    const current = this.store.writtenSettings();
+    const original = this.store.originalAtRate() ?? session.originalSettings;
+    return (
+      current.approachRate !== original.approachRate ||
+      current.circleSize !== original.circleSize ||
+      current.overallDifficulty !== original.overallDifficulty ||
+      current.drainRate !== original.drainRate
+    );
   });
 
   /** What the rate of the edited section does to BPM, length, AR and OD. */

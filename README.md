@@ -30,9 +30,9 @@ The library keeps every set you have imported. Open the dropdown to pick a diffi
 
 The graph shows how dense the map is across the whole song, so hard parts are easy to spot. Drag the handles or type exact start and end times. The lead-in sets how much music plays before the first note. If the selection starts or ends in the middle of a slider or spinner, it grows to keep that object whole.
 
-You can add more than one section with the **+** button. Each one becomes its own difficulty in the exported set.
+You can create as many practice difficulties as you want in one `.osz` using the **+** (add) and **duplicate** buttons in the section switcher, and jump between them with the dropdown or **<** / **>** arrows. The timeline always focuses on the currently selected difficulty so overlapping sections never get in the way, and the **lock** button in the Section header lets every difficulty share the same timestamps.
 
-![Section timeline with the selected part highlighted](docs/screenshots/07-section-timeline.png)
+![Section timeline with the section switcher and selected part highlighted](docs/screenshots/07-section-timeline.png)
 
 ### 4. Preview the section
 
@@ -52,15 +52,15 @@ Change AR, CS, OD and HP from 0 to 10. Any value that differs from the original 
 
 ### 6. Change the speed
 
-Slow a section down to learn it or speed it up to overtrain it, anywhere from 0.1x to 2x. The new BPM, length, AR and OD are shown before you export.
+Slow a section down to learn it or speed it up to overtrain it, anywhere from 0.1x to 2x. The new BPM, length, AR and OD are shown before you export, and **Reset to 1x** puts the speed back.
 
 ![Speed panel set to 1.25x](docs/screenshots/06-speed.png)
 
-The lock button on the settings and speed panels applies the same values to every section at once.
+The lock buttons on the section, difficulty settings and speed panels apply the same timestamps, stats or speed to every difficulty at once (showing **All N** when locked across multiple difficulties).
 
 ### 7. Export
 
-The summary shows the section, its length, the number of objects and the exact audio range. Export practice map builds the new `.osz` and Download saves it. If the audio feels slightly early or late in game, open Audio offset and nudge it by a few milliseconds.
+The summary shows the active section, its length, the number of objects and the exact audio range. **Export practice map(s)** builds the new `.osz` with per-clip progress and **Download .osz** saves it. If the audio feels slightly early or late in game, open Audio offset and nudge it by a few milliseconds.
 
 ![Export panel after building the map](docs/screenshots/08-export.png)
 
@@ -76,7 +76,7 @@ The whole app works on a phone. The file button replaces drag and drop, and the 
 
 ## What the exported map contains
 
-The new `.osz` holds the cut difficulty, the trimmed audio as a WAV file, the background image and any custom hitsounds. Tempo and slider speed changes from before the cut are carried over, so the section stays in sync with the music. Storyboards, videos and other difficulties are left out. Each difficulty name gets a Practice tag with its time range, plus the rate when it isn't 1x, so you can find it in song select.
+The new `.osz` holds your cut difficulty (or difficulties), the trimmed audio as WAV file(s), the background image and any custom hitsounds. Difficulties sharing the same time window and speed automatically reuse one WAV file to keep exports smaller, and colliding difficulty names are disambiguated automatically. Tempo and slider speed changes from before the cut are carried over, so every section stays in sync with the music. Storyboards, videos and other difficulties are left out. Each difficulty name gets a Practice tag with its time range, plus the rate when it isn't 1x, so you can find it in song select.
 
 ## Built with
 

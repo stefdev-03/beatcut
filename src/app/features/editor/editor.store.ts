@@ -4,7 +4,7 @@ import { pcmDurationMs } from '../../core/audio/slice-pcm';
 import { PreviewHit, previewHits } from '../../core/beatmap/preview-hits';
 import { PreviewMap, previewObjects } from '../../core/beatmap/preview-objects';
 import { parseBeatmapSourceBytes, ParsedBeatmap } from '../../core/beatmap/parse';
-import { cutBeatmap, PRACTICE_AUDIO_FILENAME } from '../../core/cut/cut-beatmap';
+import { cutBeatmap } from '../../core/cut/cut-beatmap';
 import { Section, TimeSpan } from '../../core/cut/expand-section';
 import {
   CutError,
@@ -23,6 +23,7 @@ import {
 } from '../../core/difficulty/rate';
 import { beatLengthAt } from '../../core/beatmap/timing';
 import { OszFiles, unzipOsz } from '../../core/osz/read-osz';
+import { assignAudioFileNames, audioClipKey } from '../../core/osz/write-osz';
 import { LibraryDifficulty, LibraryMap } from '../../data/library-entry';
 import { LibraryService } from '../../data/library.service';
 import { exportPracticeMap, ExportProgressStage } from '../../workers/export.client';
@@ -33,8 +34,10 @@ export const DEFAULT_SELECTION_MS = 20_000;
 export const MIN_SECTION_MS = 250;
 export const MAX_LEAD_IN_MS = 10_000;
 export const MAX_OFFSET_MS = 500;
-/** Most sections (practice difficulties) one export can hold. */
-export const MAX_SECTIONS = 5;
+/** Soft warning threshold for estimated export size (100 MB). */
+export const LARGE_EXPORT_BYTES = 100 * 1024 * 1024;
+/** 44.1 kHz, 16-bit stereo WAV bytes per second. */
+const WAV_BYTES_PER_SECOND = 44_100 * 2 * 2;
 const OFFSET_STORAGE_KEY = 'beatcut.audioOffsetMs';
 
 /** Everything the editor needs about the open difficulty. */
@@ -62,9 +65,16 @@ export type ExportStage = 'decoding-audio' | 'cutting' | ExportProgressStage;
 
 export type ExportState =
   | { status: 'idle' }
-  | { status: 'running'; stage: ExportStage }
+  | { status: 'running'; stage: ExportStage; current?: number; total?: number }
   | { status: 'done'; url: string; fileName: string; sizeBytes: number; key: string }
   | { status: 'error'; message: string };
+
+interface CachedPlan {
+  spans: readonly TimeSpan[];
+  leadInMs: number;
+  rate: number;
+  state: PlanState;
+}
 
 /**
  * State of the editor page (provided by the page, so it lives as long as the page).
@@ -74,6 +84,7 @@ export type ExportState =
 export class EditorStore implements OnDestroy {
   private readonly library = inject(LibraryService);
   private loadToken = 0;
+  private readonly planCache = new WeakMap<Section, CachedPlan>();
 
   readonly loadState = signal<LoadState>({ status: 'loading' });
   readonly session = signal<EditorSession | null>(null);
@@ -84,7 +95,7 @@ export class EditorStore implements OnDestroy {
   readonly activeIndex = signal(0);
   /** The section being edited. */
   readonly section = computed(() => this.sections()[this.activeIndex()]);
-  readonly canAddSection = computed(() => this.sections().length < MAX_SECTIONS);
+  readonly canAddSection = computed(() => this.session() !== null);
   readonly canRemoveSection = computed(() => this.sections().length > 1);
   readonly leadInMs = signal(DEFAULT_LEAD_IN_MS);
   /** AR / CS / OD / HP of each section's difficulty, in the order of `sections`. */
@@ -115,6 +126,8 @@ export class EditorStore implements OnDestroy {
     const at = state?.ok ? state.plan.firstObjectMs : this.section().startMs;
     return 60_000 / beatLengthAt(session.parsed.beatmap.controlPoints, at);
   });
+  /** While true, timestamp range changes apply to every section, and new sections copy it. */
+  readonly sectionLocked = signal(false);
   /** While true, AR / CS / OD / HP changes apply to every section, and new sections copy them. */
   readonly settingsLocked = signal(false);
   /** While true, speed changes apply to every section, and new sections copy it. */
@@ -124,7 +137,7 @@ export class EditorStore implements OnDestroy {
 
   readonly exportState = signal<ExportState>({ status: 'idle' });
 
-  /** What each section will export: expanded section, objects, audio window. */
+  /** What each section will export: expanded section, objects, audio window. Memoized per section object. */
   readonly plans = computed<PlanState[]>(() => {
     const session = this.session();
     if (!session) {
@@ -133,13 +146,59 @@ export class EditorStore implements OnDestroy {
     const leadInMs = this.leadInMs();
     const rates = this.sectionRates();
     return this.sections().map((section, i): PlanState => {
-      try {
-        return { ok: true, plan: planSection(session.spans, section, { leadInMs, rate: rates[i] }) };
-      } catch (error) {
-        return { ok: false, message: error instanceof Error ? error.message : String(error) };
+      const rate = rates[i] ?? DEFAULT_RATE;
+      const cached = this.planCache.get(section);
+      if (
+        cached &&
+        cached.spans === session.spans &&
+        cached.leadInMs === leadInMs &&
+        cached.rate === rate
+      ) {
+        return cached.state;
       }
+      let state: PlanState;
+      try {
+        state = { ok: true, plan: planSection(session.spans, section, { leadInMs, rate }) };
+      } catch (error) {
+        state = { ok: false, message: error instanceof Error ? error.message : String(error) };
+      }
+      this.planCache.set(section, { spans: session.spans, leadInMs, rate, state });
+      return state;
     });
   });
+
+  /** Estimated export size and unique audio clip count across all valid sections. */
+  private readonly exportEstimate = computed(() => {
+    const session = this.session();
+    const plans = this.plans();
+    const rates = this.sectionRates();
+    const offsetMs = this.offsetMs();
+    const seen = new Set<string>();
+    let audioBytes = 0;
+
+    plans.forEach((state, i) => {
+      if (!state.ok) return;
+      const rate = rates[i] ?? DEFAULT_RATE;
+      const { audioStartMs, audioEndMs } = state.plan;
+      const key = audioClipKey(audioStartMs, audioEndMs, rate, offsetMs);
+      if (seen.has(key)) return;
+      seen.add(key);
+      const durationSec = Math.max(0, audioEndMs - audioStartMs) / 1000 / rate;
+      audioBytes += Math.round(durationSec * WAV_BYTES_PER_SECOND) + 44;
+    });
+
+    const bgFile = session?.difficulty.backgroundFile;
+    const bgBytes = bgFile && session?.files[bgFile] ? session.files[bgFile].byteLength : 0;
+    const osuOverhead = plans.length * 4096;
+    return {
+      uniqueClips: seen.size,
+      estimatedBytes: audioBytes + bgBytes + osuOverhead,
+    };
+  });
+
+  readonly uniqueAudioClipCount = computed(() => this.exportEstimate().uniqueClips);
+  readonly estimatedExportBytes = computed(() => this.exportEstimate().estimatedBytes);
+  readonly largeExportWarning = computed(() => this.estimatedExportBytes() > LARGE_EXPORT_BYTES);
 
   /** The plan of the section being edited. */
   readonly plan = computed<PlanState | null>(() => this.plans()[this.activeIndex()] ?? null);
@@ -230,6 +289,7 @@ export class EditorStore implements OnDestroy {
       this.leadInMs.set(DEFAULT_LEAD_IN_MS);
       this.sections.set([defaultSection(startTimes, session.timelineEndMs)]);
       this.activeIndex.set(0);
+      this.sectionLocked.set(false);
       this.settingsLocked.set(false);
       this.rateLocked.set(false);
       this.session.set(session);
@@ -243,10 +303,24 @@ export class EditorStore implements OnDestroy {
     }
   }
 
-  /** Replaces the section being edited. */
+  /** Replaces the section being edited, or every section while locked. */
   setSection(section: Section): void {
     const index = this.activeIndex();
-    this.sections.update((sections) => sections.map((s, i) => (i === index ? section : s)));
+    const locked = this.sectionLocked();
+    this.sections.update((sections) =>
+      sections.map((s, i) => (locked || i === index ? { ...section } : s)),
+    );
+  }
+
+  /**
+   * Locks or unlocks the section timestamps. Locking gives every section the range of the one
+   * being edited; unlocking keeps them, and each section can then be changed on its own again.
+   */
+  setSectionLocked(locked: boolean): void {
+    this.sectionLocked.set(locked);
+    if (locked) {
+      this.setSection(this.section());
+    }
   }
 
   /** Replaces the settings of the section being edited, or of every section while locked. */
@@ -323,27 +397,66 @@ export class EditorStore implements OnDestroy {
       return;
     }
     const sections = this.sections();
-    const { startMs, endMs } = this.section();
-    const length = endMs - startMs;
-    const end = session.timelineEndMs;
-    const fits = (start: number) =>
-      start >= 0 &&
-      start + length <= end &&
-      sections.every((s) => start + length <= s.startMs || start >= s.endMs);
-    const candidates = [
-      endMs,
-      startMs - length,
-      ...sections.flatMap((s) => [s.endMs, s.startMs - length]),
-      0,
-      end - length,
-    ];
-    // With no free spot, it goes right after (it may overlap; the player moves it).
-    const start = candidates.find(fits) ?? Math.max(0, Math.min(endMs, end - length));
-    this.sections.set([...sections, { startMs: start, endMs: Math.min(end, start + length) }]);
+    const current = this.section();
+    let nextSection: Section;
+    if (this.sectionLocked()) {
+      nextSection = { ...current };
+    } else {
+      const { startMs, endMs } = current;
+      const length = endMs - startMs;
+      const end = session.timelineEndMs;
+      const fits = (start: number) =>
+        start >= 0 &&
+        start + length <= end &&
+        sections.every((s) => start + length <= s.startMs || start >= s.endMs);
+      const candidates = [
+        endMs,
+        startMs - length,
+        ...sections.flatMap((s) => [s.endMs, s.startMs - length]),
+        0,
+        end - length,
+      ];
+      // With no free spot, it goes right after (it may overlap; the player moves it).
+      const start = candidates.find(fits) ?? Math.max(0, Math.min(endMs, end - length));
+      nextSection = { startMs: start, endMs: Math.min(end, start + length) };
+    }
+    this.sections.set([...sections, nextSection]);
     const settings = this.settingsLocked() ? this.settings() : session.originalSettings;
     this.sectionSettings.update((all) => [...all, { ...settings }]);
     this.sectionRates.update((all) => [...all, this.rate()]);
     this.activeIndex.set(sections.length);
+  }
+
+  /**
+   * Duplicates a section (the active one by default) with its exact range, settings, and rate,
+   * inserting the copy right after it and selecting the new copy.
+   */
+  duplicateSection(index = this.activeIndex()): void {
+    const sections = this.sections();
+    if (!this.session() || index < 0 || index >= sections.length) {
+      return;
+    }
+    const insertAt = index + 1;
+    const copySection: Section = { ...sections[index] };
+    const copySettings: DifficultySettings = { ...this.sectionSettings()[index] };
+    const copyRate = this.sectionRates()[index] ?? DEFAULT_RATE;
+
+    this.sections.set([
+      ...sections.slice(0, insertAt),
+      copySection,
+      ...sections.slice(insertAt),
+    ]);
+    this.sectionSettings.update((all) => [
+      ...all.slice(0, insertAt),
+      copySettings,
+      ...all.slice(insertAt),
+    ]);
+    this.sectionRates.update((all) => [
+      ...all.slice(0, insertAt),
+      copyRate,
+      ...all.slice(insertAt),
+    ]);
+    this.activeIndex.set(insertAt);
   }
 
   /** Removes a section (the one being edited by default); the last one left stays. */
@@ -399,14 +512,22 @@ export class EditorStore implements OnDestroy {
       this.exportState.set({ status: 'running', stage: 'decoding-audio' });
       const song = await decodeAudio(session.files[audioFile]);
       this.exportState.set({ status: 'running', stage: 'cutting' });
+      const songLengthMs = pcmDurationMs(song);
+      const leadInMs = this.leadInMs();
+      const offsetMs = this.offsetMs();
+      const planned = difficulties.map(({ section, rate }) => {
+        const plan = planSection(session.spans, section, { leadInMs, songLengthMs, rate });
+        return { audioStartMs: plan.audioStartMs, audioEndMs: plan.audioEndMs, rate };
+      });
+      const { fileNames: audioFileNames } = assignAudioFileNames(planned, offsetMs);
       const cuts = difficulties.map(({ section, settings, rate }, i) =>
         cutBeatmap(session.parsed, section, {
-          leadInMs: this.leadInMs(),
-          songLengthMs: pcmDurationMs(song),
+          leadInMs,
+          songLengthMs,
           settings,
           rate,
-          // One audio file per difficulty, since each plays its own slice of the song.
-          audioFileName: difficulties.length === 1 ? PRACTICE_AUDIO_FILENAME : `practice-${i + 1}.wav`,
+          // Difficulties with the same audio slice and rate share one WAV file.
+          audioFileName: audioFileNames[i],
           // Changed settings in the name, so difficulties of the same range are told apart.
           // At another rate, AR and OD only count as changed when they differ from the
           // original converted for that rate.
@@ -423,9 +544,9 @@ export class EditorStore implements OnDestroy {
           backgroundFile: session.difficulty.backgroundFile,
           songFiles: session.map.difficulties.flatMap((d) => (d.audioFile ? [d.audioFile] : [])),
           song,
-          offsetMs: this.offsetMs(),
+          offsetMs,
         },
-        (stage) => this.exportState.set({ status: 'running', stage }),
+        (progress) => this.exportState.set({ status: 'running', ...progress }),
       );
       this.exportState.set({
         status: 'done',

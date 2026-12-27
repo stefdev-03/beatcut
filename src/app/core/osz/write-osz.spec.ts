@@ -5,10 +5,12 @@ import { cutBeatmap } from '../cut/cut-beatmap';
 import { CONSTANT_TEMPO_OSU, VARIABLE_TIMING_OSU, textBytes } from '../testing/fixtures';
 import { readOsz } from './read-osz';
 import {
+  assignAudioFileNames,
   buildPracticeOsz,
   createExportJob,
   customSampleFiles,
-  ExportStage,
+  disambiguateDifficultyNames,
+  ExportProgress,
   practiceOszFileName,
   practiceOsuFileName,
   sanitizeFileName,
@@ -108,11 +110,67 @@ describe('file names', () => {
     ).toBe('Camellia - Flamewall (Practice 01-38 to 03-23 1.5x, 00-00 to 00-10).osz');
   });
 
+  it('uses a compact .osz name for 3+ sections or very long titles, well under 255 characters', () => {
+    const twelve = Array.from({ length: 12 }, (_, i) => ({
+      startMs: i * 10_000,
+      endMs: i * 10_000 + 5_000,
+    }));
+    expect(practiceOszFileName('Camellia', 'Flamewall', twelve)).toBe(
+      'Camellia - Flamewall (Practice - 12 difficulties).osz',
+    );
+
+    const longArtist = 'A'.repeat(120);
+    const longTitle = 'B'.repeat(120);
+    const longTwo = practiceOszFileName(longArtist, longTitle, [
+      { startMs: 0, endMs: 10_000 },
+      { startMs: 10_000, endMs: 20_000 },
+    ]);
+    expect(longTwo).toContain('(Practice - 2 difficulties).osz');
+    expect(longTwo.length).toBeLessThan(200);
+
+    const longTwelve = practiceOszFileName(longArtist, longTitle, twelve);
+    expect(longTwelve).toContain('(Practice - 12 difficulties).osz');
+    expect(longTwelve.length).toBeLessThan(200);
+  });
+
   it('names the .osu like osu! does, without the colons of the practice version', () => {
     const cut = cutBeatmap(parseBeatmapSource(CONSTANT_TEMPO_OSU), { startMs: 1000, endMs: 5000 });
     expect(practiceOsuFileName(cut)).toBe(
       'Test Artist - Test Song (Tester) [Hard [Practice 00-01–00-05]].osu',
     );
+  });
+
+  it('disambiguates colliding .osu Versions and filenames without mutating input cuts', () => {
+    const source = parseBeatmapSource(CONSTANT_TEMPO_OSU);
+    // Two distinct cuts that both format to 00:01–00:05.
+    const a = cutBeatmap(source, { startMs: 1000, endMs: 5000 });
+    const b = cutBeatmap(source, { startMs: 1400, endMs: 5000 });
+    expect(a.beatmap.metadata.version).toBe(b.beatmap.metadata.version);
+
+    const resolved = disambiguateDifficultyNames([a, b]);
+    expect(resolved[0].beatmap.metadata.version).toBe('Hard [Practice 00:01–00:05]');
+    expect(resolved[1].beatmap.metadata.version).toBe('Hard [Practice 00:01–00:05] (2)');
+    expect(practiceOsuFileName(resolved[0])).not.toBe(practiceOsuFileName(resolved[1]));
+    // Original cut was not mutated.
+    expect(b.beatmap.metadata.version).toBe('Hard [Practice 00:01–00:05]');
+  });
+
+  it('deduplicates audio filenames by window, rate and offset', () => {
+    const shared = assignAudioFileNames([
+      { audioStartMs: 0, audioEndMs: 5000, rate: 1 },
+      { audioStartMs: 0, audioEndMs: 5000, rate: 1 },
+    ]);
+    expect(shared).toEqual({ fileNames: ['practice.wav', 'practice.wav'], uniqueCount: 1 });
+
+    const mixed = assignAudioFileNames([
+      { audioStartMs: 0, audioEndMs: 5000, rate: 1 },
+      { audioStartMs: 0, audioEndMs: 5000, rate: 1.2 },
+      { audioStartMs: 0, audioEndMs: 5000, rate: 1 },
+    ]);
+    expect(mixed).toEqual({
+      fileNames: ['practice-1.wav', 'practice-2.wav', 'practice-1.wav'],
+      uniqueCount: 2,
+    });
   });
 });
 
@@ -124,20 +182,28 @@ describe('createExportJob + buildPracticeOsz', () => {
   }
   const source = parseBeatmapSource(CONSTANT_TEMPO_OSU);
   const cut = cutBeatmap(source, { startMs: 1000, endMs: 5000 }, { leadInMs: 1000 });
-  const audio = { sampleRate: 1000, channels: [new Float32Array(5000), new Float32Array(5000)] };
-  const job = createExportJob({
-    files: contents.files,
-    cuts: [cut],
-    backgroundFile: hard.backgroundFile,
-    songFiles: contents.difficulties.flatMap((d) => (d.audioFile ? [d.audioFile] : [])),
-    audio: [audio],
+  const makeAudio = (len = 5000) => ({
+    sampleRate: 1000,
+    channels: [new Float32Array(len), new Float32Array(len)],
   });
+  const makeSingleJob = () =>
+    createExportJob({
+      files: contents.files,
+      cuts: [cut],
+      backgroundFile: hard.backgroundFile,
+      songFiles: contents.difficulties.flatMap((d) => (d.audioFile ? [d.audioFile] : [])),
+      audioClips: [{ fileName: 'practice.wav', audio: makeAudio(), rate: cut.rate }],
+    });
 
   it('builds a .osz with the new .osu, practice.wav, background and hitsounds only', () => {
-    const stages: ExportStage[] = [];
-    const files = unzipSync(buildPracticeOsz(job, (stage) => stages.push(stage)));
+    const progress: ExportProgress[] = [];
+    const job = makeSingleJob();
+    const files = unzipSync(buildPracticeOsz(job, (p) => progress.push(p)));
 
-    expect(stages).toEqual(['encoding-audio', 'packaging']);
+    expect(progress).toEqual([
+      { stage: 'encoding-audio', current: 1, total: 1 },
+      { stage: 'packaging' },
+    ]);
     expect(Object.keys(files).sort()).toEqual([
       'Test Artist - Test Song (Tester) [Hard [Practice 00-01–00-05]].osu',
       'bg.jpg',
@@ -159,9 +225,18 @@ describe('createExportJob + buildPracticeOsz', () => {
       cuts: [first, second],
       backgroundFile: hard.backgroundFile,
       songFiles: ['audio.mp3'],
-      audio: [sliced(), sliced()],
+      audioClips: [
+        { fileName: 'practice-1.wav', audio: sliced(), rate: first.rate },
+        { fileName: 'practice-2.wav', audio: sliced(), rate: second.rate },
+      ],
     });
-    const reread = readOsz(buildPracticeOsz(multi));
+    const progress: ExportProgress[] = [];
+    const reread = readOsz(buildPracticeOsz(multi, (p) => progress.push(p)));
+    expect(progress).toEqual([
+      { stage: 'encoding-audio', current: 1, total: 2 },
+      { stage: 'encoding-audio', current: 2, total: 2 },
+      { stage: 'packaging' },
+    ]);
     expect(reread.difficulties.map((d) => [d.version, d.audioFile]).sort()).toEqual([
       ['Hard [Practice 00:01–00:03]', 'practice-1.wav'],
       ['Hard [Practice 00:04–00:05]', 'practice-2.wav'],
@@ -171,7 +246,34 @@ describe('createExportJob + buildPracticeOsz', () => {
     expect(multi.oszFileName).toBe('Test Artist - Test Song (Practice 00-01 to 00-03, 00-04 to 00-05).osz');
   });
 
+  it('packages 12 difficulties with disambiguated names and distinct clips into a valid .osz', () => {
+    const cuts = Array.from({ length: 12 }, (_, i) =>
+      cutBeatmap(
+        source,
+        { startMs: 1000, endMs: 5000 },
+        { audioFileName: `practice-${i + 1}.wav`, settings: { approachRate: 5 + i * 0.4 } },
+      ),
+    );
+    const audioClips = cuts.map((c, i) => ({
+      fileName: `practice-${i + 1}.wav`,
+      audio: { sampleRate: 1000, channels: [new Float32Array(100)] },
+      rate: c.rate,
+    }));
+    const job = createExportJob({
+      files: contents.files,
+      cuts,
+      backgroundFile: hard.backgroundFile,
+      songFiles: ['audio.mp3'],
+      audioClips,
+    });
+    expect(job.oszFileName).toBe('Test Artist - Test Song (Practice - 12 difficulties).osz');
+    const reread = readOsz(buildPracticeOsz(job));
+    expect(reread.difficulties).toHaveLength(12);
+    expect(new Set(reread.difficulties.map((d) => d.version)).size).toBe(12);
+  });
+
   it('writes a .osu that uses practice.wav, keeps the background and reads back as osu!standard', () => {
+    const job = makeSingleJob();
     const files = unzipSync(buildPracticeOsz(job));
     const reread = readOsz(zipSync(files));
     expect(reread.difficulties).toHaveLength(1);

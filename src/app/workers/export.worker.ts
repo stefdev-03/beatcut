@@ -13,7 +13,9 @@ function send(message: ExportWorkerResponse, transfer: Transferable[] = []): voi
 
 addEventListener('message', (event: MessageEvent<ExportJob>) => {
   try {
-    const bytes = buildPracticeOsz(event.data, (stage) => send({ type: 'progress', stage }));
+    const bytes = buildPracticeOsz(event.data, (progress) =>
+      send({ type: 'progress', ...progress }),
+    );
     send({ type: 'done', bytes }, [bytes.buffer]);
   } catch (error) {
     send({ type: 'error', message: error instanceof Error ? error.message : String(error) });

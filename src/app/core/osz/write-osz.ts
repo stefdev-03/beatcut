@@ -1,8 +1,8 @@
-import { zipSync, Zippable } from 'fflate';
+import { Zip, ZipDeflate, ZipPassThrough, zipSync, Zippable } from 'fflate';
 import { encodeWav } from '../audio/encode-wav';
 import { timeStretch } from '../audio/time-stretch';
 import { formatRate } from '../difficulty/rate';
-import { CutResult, serializeCut } from '../cut/cut-beatmap';
+import { CutResult, PRACTICE_AUDIO_FILENAME, serializeCut } from '../cut/cut-beatmap';
 import { Section } from '../cut/expand-section';
 import { formatClock } from '../time-format';
 import { findFile, normalizePath, OszFiles } from './read-osz';
@@ -10,9 +10,13 @@ import { findFile, normalizePath, OszFiles } from './read-osz';
 /** Files of the new archive, keyed by their path inside it. */
 export type OszEntries = Record<string, Uint8Array>;
 
-/** Already-compressed formats are stored as they are; deflating them only costs time. */
-const STORE_EXTENSIONS = new Set(['mp3', 'ogg', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'flac']);
+/** Already-compressed formats and raw WAV PCM are stored as they are; deflating them only costs time. */
+const STORE_EXTENSIONS = new Set(['mp3', 'ogg', 'jpg', 'jpeg', 'png', 'gif', 'webp', 'flac', 'wav']);
 const AUDIO_EXTENSIONS = new Set(['wav', 'ogg', 'mp3']);
+/** Maximum base name length for detailed time-range .osz names before switching to compact format. */
+const MAX_DETAILED_OSZ_BASE = 140;
+/** Maximum base name length for compact .osz names so the full name stays well under 255 bytes. */
+const MAX_COMPACT_OSZ_BASE = 180;
 
 /**
  * File names osu! looks up for beatmap hitsounds, e.g. "soft-hitclap2.wav", "drum-sliderslide.ogg".
@@ -114,18 +118,31 @@ export function sanitizeFileName(name: string, fallback = 'beatmap'): string {
 export type RatedSection = Section & { rate?: number };
 
 /**
- * "<Artist> - <Title> (Practice mm-ss to mm-ss).osz", with every range when there are several
- * and the rate after a range that isn't played at 1x ("01-38 to 03-23 1.5x").
+ * "<Artist> - <Title> (Practice mm-ss to mm-ss).osz" for 1-2 sections (with the rate when not 1x),
+ * or "<Artist> - <Title> (Practice - N difficulties).osz" for 3+ sections or very long names.
  */
 export function practiceOszFileName(artist: string, title: string, sections: readonly RatedSection[]): string {
-  const ranges = sections
-    .map((section) => {
-      const range = `${formatClock(section.startMs, '-')} to ${formatClock(section.endMs, '-')}`;
-      const rate = section.rate ?? 1;
-      return rate === 1 ? range : `${range} ${formatRate(rate)}`;
-    })
-    .join(', ');
-  return `${sanitizeFileName(`${artist} - ${title} (Practice ${ranges})`)}.osz`;
+  if (sections.length <= 2) {
+    const ranges = sections
+      .map((section) => {
+        const range = `${formatClock(section.startMs, '-')} to ${formatClock(section.endMs, '-')}`;
+        const rate = section.rate ?? 1;
+        return rate === 1 ? range : `${range} ${formatRate(rate)}`;
+      })
+      .join(', ');
+    const detailed = sanitizeFileName(`${artist} - ${title} (Practice ${ranges})`);
+    if (detailed.length <= MAX_DETAILED_OSZ_BASE) {
+      return `${detailed}.osz`;
+    }
+  }
+  const countLabel = sections.length === 1 ? '1 difficulty' : `${sections.length} difficulties`;
+  const suffix = `(Practice - ${countLabel})`;
+  const prefixMax = Math.max(1, MAX_COMPACT_OSZ_BASE - suffix.length - 1);
+  let prefix = sanitizeFileName(`${artist} - ${title}`);
+  if (prefix.length > prefixMax) {
+    prefix = sanitizeFileName(prefix.slice(0, prefixMax));
+  }
+  return `${sanitizeFileName(`${prefix} ${suffix}`)}.osz`;
 }
 
 /** "<Artist> - <Title> (<Creator>) [<Version>].osu", the name osu! itself gives difficulty files. */
@@ -134,13 +151,83 @@ export function practiceOsuFileName(result: CutResult): string {
   return `${sanitizeFileName(`${artist} - ${title} (${creator}) [${version}]`)}.osu`;
 }
 
+/**
+ * Ensures every cut has a unique Version and .osu filename (case-insensitive).
+ * Colliding cuts get " (2)", " (3)", etc. appended to their Version on a cloned beatmap.
+ */
+export function disambiguateDifficultyNames(cuts: readonly CutResult[]): CutResult[] {
+  const seenVersions = new Set<string>();
+  const seenFiles = new Set<string>();
+  return cuts.map((cut) => {
+    const baseVersion = cut.beatmap.metadata.version;
+    const baseFile = normalizePath(practiceOsuFileName(cut));
+    if (!seenVersions.has(baseVersion.toLowerCase()) && !seenFiles.has(baseFile)) {
+      seenVersions.add(baseVersion.toLowerCase());
+      seenFiles.add(baseFile);
+      return cut;
+    }
+    let suffix = 2;
+    while (true) {
+      const candidateVersion = `${baseVersion} (${suffix})`;
+      const cloned = cut.beatmap.clone();
+      cloned.metadata.version = candidateVersion;
+      const candidateCut: CutResult = { ...cut, beatmap: cloned };
+      const candidateFile = normalizePath(practiceOsuFileName(candidateCut));
+      if (!seenVersions.has(candidateVersion.toLowerCase()) && !seenFiles.has(candidateFile)) {
+        seenVersions.add(candidateVersion.toLowerCase());
+        seenFiles.add(candidateFile);
+        return candidateCut;
+      }
+      suffix++;
+    }
+  });
+}
+
+/** Key identifying an audio slice so identical slices at the same rate share one WAV file. */
+export function audioClipKey(
+  audioStartMs: number,
+  audioEndMs: number,
+  rate: number,
+  offsetMs = 0,
+): string {
+  return `${Math.round(audioStartMs)}|${Math.round(audioEndMs)}|${rate}|${Math.round(offsetMs)}`;
+}
+
+/**
+ * Assigns a deduplicated WAV filename to each item based on `(audioStartMs, audioEndMs, rate, offsetMs)`.
+ * Uses "practice.wav" when there is only 1 unique clip, otherwise "practice-1.wav", "practice-2.wav", etc.
+ */
+export function assignAudioFileNames<
+  T extends { audioStartMs: number; audioEndMs: number; rate: number },
+>(items: readonly T[], offsetMs = 0): { fileNames: string[]; uniqueCount: number } {
+  const keyToIndex = new Map<string, number>();
+  const indices = items.map((item) => {
+    const key = audioClipKey(item.audioStartMs, item.audioEndMs, item.rate, offsetMs);
+    let idx = keyToIndex.get(key);
+    if (idx === undefined) {
+      idx = keyToIndex.size;
+      keyToIndex.set(key, idx);
+    }
+    return idx;
+  });
+  const uniqueCount = keyToIndex.size;
+  const fileNames = indices.map((idx) =>
+    uniqueCount === 1 ? PRACTICE_AUDIO_FILENAME : `practice-${idx + 1}.wav`,
+  );
+  return { fileNames, uniqueCount };
+}
+
 export type JobAudio = { sampleRate: number; channels: Float32Array[] };
 
-/** One practice difficulty of the export: its .osu and its own slice of the song. */
+/** One practice difficulty of the export: its .osu file name and serialized text. */
 export interface JobDifficulty {
   osuFileName: string;
   osuText: string;
-  audioFileName: string;
+}
+
+/** One unique audio clip to stretch (if rate !== 1) and encode as WAV inside the worker. */
+export interface JobAudioClip {
+  fileName: string;
   /** Sliced song, already faded, in original speed. Its buffers are transferred to the worker. */
   audio: JobAudio;
   /** Playback rate: the audio is stretched by it (pitch kept) before encoding. */
@@ -151,33 +238,32 @@ export interface JobDifficulty {
 export interface ExportJob {
   oszFileName: string;
   difficulties: JobDifficulty[];
+  audioClips: JobAudioClip[];
   assets: OszEntries;
 }
 
 export interface ExportJobInput {
   files: OszFiles;
-  /** One cut per practice difficulty, each with its own audio file name. */
+  /** One cut per practice difficulty. */
   cuts: readonly CutResult[];
   /** Archive path of the background image, or null. */
   backgroundFile: string | null;
   songFiles: readonly string[];
-  /** The audio of each cut, in the same order. */
-  audio: readonly JobAudio[];
+  /** Unique audio clips referenced by the cuts. */
+  audioClips: readonly JobAudioClip[];
 }
 
 /** Puts together the .osu texts, file names and assets of a practice export. */
 export function createExportJob(input: ExportJobInput): ExportJob {
-  const { cuts } = input;
-  if (cuts.length === 0 || cuts.length !== input.audio.length) {
-    throw new Error('Every practice difficulty needs its own audio.');
+  if (input.cuts.length === 0 || input.audioClips.length === 0) {
+    throw new Error('Every practice export needs at least one difficulty and audio clip.');
   }
-  const difficulties = cuts.map((cut, i) => ({
+  const cuts = disambiguateDifficultyNames(input.cuts);
+  const difficulties: JobDifficulty[] = cuts.map((cut) => ({
     osuFileName: practiceOsuFileName(cut),
     osuText: serializeCut(cut),
-    audioFileName: cut.beatmap.general.audioFilename,
-    audio: input.audio[i],
-    rate: cut.rate,
   }));
+  const audioClips: JobAudioClip[] = input.audioClips.map((clip) => ({ ...clip }));
   const assets: OszEntries = {};
   for (const cut of cuts) {
     Object.assign(
@@ -190,7 +276,11 @@ export function createExportJob(input: ExportJobInput): ExportJob {
     );
   }
   // Never let an asset replace a new .osu or a practice audio file.
-  const reserved = new Set(difficulties.flatMap((d) => [d.osuFileName, d.audioFileName].map(normalizePath)));
+  const reserved = new Set(
+    [...difficulties.map((d) => d.osuFileName), ...audioClips.map((c) => c.fileName)].map(
+      normalizePath,
+    ),
+  );
   for (const path of Object.keys(assets)) {
     if (reserved.has(normalizePath(path))) {
       delete assets[path];
@@ -204,39 +294,96 @@ export function createExportJob(input: ExportJobInput): ExportJob {
       cuts.map((cut) => ({ ...cut.section, rate: cut.rate })),
     ),
     difficulties,
+    audioClips,
     assets,
   };
 }
 
 export type ExportStage = 'changing-speed' | 'encoding-audio' | 'packaging';
 
+export interface ExportProgress {
+  stage: ExportStage;
+  current?: number;
+  total?: number;
+}
+
 /**
- * Builds the practice .osz from a job: changes the speed of the audio where a rate is set,
- * encodes the WAV, then zips it with the .osu and assets.
+ * Builds the practice .osz from a job: processes one unique audio clip at a time (time-stretching
+ * if needed, encoding WAV, streaming into the ZIP and releasing PCM buffers immediately), then
+ * adds the .osu files and assets.
  * Runs inside the export worker (or on the main thread as a fallback).
  */
 export function buildPracticeOsz(
   job: ExportJob,
-  onStage: (stage: ExportStage) => void = () => undefined,
+  onProgress: (progress: ExportProgress) => void = () => undefined,
 ): Uint8Array {
-  const audio = job.difficulties.map((difficulty) => difficulty.audio);
-  if (job.difficulties.some((difficulty) => difficulty.rate !== 1)) {
-    onStage('changing-speed');
-    job.difficulties.forEach((difficulty, i) => {
-      audio[i] = difficulty.rate === 1 ? difficulty.audio : timeStretch(difficulty.audio, difficulty.rate);
-    });
-  }
-  onStage('encoding-audio');
-  const entries: OszEntries = { ...job.assets };
-  const encoder = new TextEncoder();
-  job.difficulties.forEach((difficulty, i) => {
-    entries[difficulty.audioFileName] = encodeWav(audio[i]);
+  const chunks: Uint8Array[] = [];
+  let zipError: Error | null = null;
+  const zip = new Zip((err, chunk) => {
+    if (err) {
+      zipError = err;
+      return;
+    }
+    if (chunk.byteLength > 0) {
+      chunks.push(chunk);
+    }
   });
-  onStage('packaging');
-  for (const difficulty of job.difficulties) {
-    entries[difficulty.osuFileName] = encoder.encode(difficulty.osuText);
+
+  const addEntry = (path: string, data: Uint8Array): void => {
+    const entry = STORE_EXTENSIONS.has(extension(path))
+      ? new ZipPassThrough(path)
+      : new ZipDeflate(path, { level: 6 });
+    zip.add(entry);
+    entry.push(data, true);
+    if (zipError) {
+      throw zipError;
+    }
+  };
+
+  const total = job.audioClips.length;
+  for (let i = 0; i < total; i++) {
+    const clip = job.audioClips[i];
+    const current = i + 1;
+    let pcm = clip.audio;
+    if (clip.rate !== 1) {
+      onProgress({ stage: 'changing-speed', current, total });
+      pcm = timeStretch(pcm, clip.rate);
+    }
+    onProgress({ stage: 'encoding-audio', current, total });
+    const wav = encodeWav(pcm);
+    addEntry(clip.fileName, wav);
+    // Release channel references so GC can reclaim PCM buffers before the next clip.
+    clip.audio.channels.length = 0;
   }
-  return writeOsz(entries);
+
+  onProgress({ stage: 'packaging' });
+  const encoder = new TextEncoder();
+  for (const difficulty of job.difficulties) {
+    addEntry(difficulty.osuFileName, encoder.encode(difficulty.osuText));
+  }
+  for (const [path, data] of Object.entries(job.assets)) {
+    addEntry(path, data);
+  }
+  zip.end();
+  if (zipError) {
+    throw zipError;
+  }
+
+  return concatChunks(chunks);
+}
+
+function concatChunks(chunks: readonly Uint8Array[]): Uint8Array {
+  let totalLength = 0;
+  for (const chunk of chunks) {
+    totalLength += chunk.byteLength;
+  }
+  const out = new Uint8Array(totalLength);
+  let offset = 0;
+  for (const chunk of chunks) {
+    out.set(chunk, offset);
+    offset += chunk.byteLength;
+  }
+  return out;
 }
 
 function extension(path: string): string {

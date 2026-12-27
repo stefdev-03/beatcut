@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, computed, input, model, output } from '@angular/core';
+import { ChangeDetectionStrategy, Component, input, model } from '@angular/core';
 import {
   clampSetting,
   DifficultySettings,
@@ -64,10 +64,9 @@ const ROWS: readonly SettingRow[] = [
         </div>
       }
     </div>
-    <button type="button" [disabled]="!changed()" (click)="resetToOriginal()">Reset to original</button>
   `,
   styles: `
-    .rows { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 0.75rem; }
+    .rows { display: flex; flex-direction: column; gap: 0.5rem; }
     .row {
       display: grid;
       grid-template-columns: 10.5rem 1fr 4.75rem 4rem;
@@ -101,22 +100,12 @@ const ROWS: readonly SettingRow[] = [
 })
 export class DifficultySettingsComponent {
   readonly settings = model.required<DifficultySettings>();
-  /** The difficulty's own values, for "was …" and reset. */
+  /** The difficulty's own values, for "was …". */
   readonly original = input.required<DifficultySettings>();
-  /**
-   * Emitted by "Reset to original", after `settings` is set to `original`. Lets the parent reset
-   * the values behind the shown ones (e.g. the 1x settings when a speed change converts them).
-   */
-  readonly reset = output<void>();
 
   protected readonly rows = ROWS;
   protected readonly min = SETTING_MIN;
   protected readonly max = SETTING_MAX;
-  protected readonly changed = computed(() => {
-    const current = this.settings();
-    const original = this.original();
-    return ROWS.some(({ key }) => current[key] !== original[key]);
-  });
 
   /**
    * 0–100: how far the setting has moved from its original value, as a share of the room
@@ -148,10 +137,5 @@ export class DifficultySettingsComponent {
     // Show the clamped/rounded value even when it equals the current one (e.g. 12 → 10).
     element.value = String(clean);
     this.set(key, clean);
-  }
-
-  protected resetToOriginal(): void {
-    this.settings.set({ ...this.original() });
-    this.reset.emit();
   }
 }

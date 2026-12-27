@@ -55,7 +55,7 @@ const STAGE_TEXT: Record<ExportStage, string> = {
       <div class="actions">
         <button type="button" class="triangle-button" [disabled]="!plan() || busy()" (click)="exportMap.emit()">
           <app-triangles [count]="18" [seed]="11" />
-          <span class="label">{{ busy() ? 'Exporting…' : 'Export practice map' }}</span>
+          <span class="label">{{ buttonLabel() }}</span>
         </button>
         @if (download(); as file) {
           <a
@@ -70,6 +70,13 @@ const STAGE_TEXT: Record<ExportStage, string> = {
         }
       </div>
     </div>
+
+    @if (largeExportWarning()) {
+      <p class="warning" role="status">
+        Large export (~{{ megabytes(estimatedExportBytes()) }} MB). Exporting many long sections may take a
+        moment on mobile.
+      </p>
+    }
 
     <p class="note" [class.error]="state().status === 'error'" aria-live="polite">{{ note() }}</p>
 
@@ -100,11 +107,19 @@ const STAGE_TEXT: Record<ExportStage, string> = {
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 1rem; }
-    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 1.5rem; }
+    .bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1rem; }
     .bar > app-status-message { flex: 1 1 100%; }
-    .summary { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin: 0; }
-    dt { font-size: 0.8125rem; }
-    dd { margin: 0.125rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; }
+    .summary {
+      display: grid;
+      grid-template-columns: 10.75rem 4.25rem 3.25rem 10.75rem;
+      gap: 0.75rem 1rem;
+      margin: 0;
+    }
+    @media (max-width: 720px) {
+      .summary { display: flex; flex-wrap: wrap; gap: 0.75rem 1.25rem; }
+    }
+    dt { font-size: 0.8125rem; white-space: nowrap; }
+    dd { margin: 0.125rem 0 0; font-weight: 700; font-variant-numeric: tabular-nums lining-nums; white-space: nowrap; }
     .advanced summary { cursor: pointer; font-weight: 600; font-size: 0.875rem; }
     .advanced[open] summary { margin-bottom: 0.5rem; }
     .advanced label { display: block; font-weight: 700; font-size: 0.875rem; margin-bottom: 0.25rem; }
@@ -114,10 +129,20 @@ const STAGE_TEXT: Record<ExportStage, string> = {
     /* Both buttons stay together on the summary's row; smaller than the page's big buttons to fit. */
     .actions { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center; }
     .actions .triangle-button,
-    .download { min-height: 2.5rem; padding: 0.375rem 1.125rem; font-size: 0.9375rem; }
+    .download { min-height: 2.5rem; padding: 0.375rem 0.95rem; font-size: 0.9375rem; white-space: nowrap; }
     .note { margin: -0.5rem 0 0; font-size: 0.8125rem; }
     .note.error { color: var(--danger); font-weight: 600; }
     .note:empty { display: none; }
+    .warning {
+      margin: -0.25rem 0 0;
+      padding: 0.5rem 0.75rem;
+      border: 1px solid rgb(255 182 46 / 0.4);
+      border-radius: var(--radius);
+      background: rgb(255 182 46 / 0.1);
+      color: var(--warning);
+      font-size: 0.8125rem;
+      font-weight: 600;
+    }
   `,
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
@@ -126,6 +151,10 @@ export class ExportPanelComponent {
   readonly planError = input<string | null>(null);
   /** How many practice difficulties the export makes. */
   readonly difficultyCount = input(1);
+  /** Estimated output size in bytes. */
+  readonly estimatedExportBytes = input(0);
+  /** True when the estimated export size exceeds the soft warning threshold. */
+  readonly largeExportWarning = input(false);
   /** Number (from 1) of the section the summary shows. */
   readonly activeNumber = input(1);
   /** Playback rate of the section shown; the length is the one heard in game. */
@@ -139,12 +168,25 @@ export class ExportPanelComponent {
   readonly offsetChange = output<number>();
 
   protected readonly busy = computed(() => this.state().status === 'running');
+  protected readonly buttonLabel = computed(() => {
+    if (this.busy()) return 'Exporting…';
+    return this.difficultyCount() > 1 ? 'Export practice maps' : 'Export practice map';
+  });
   /** One short line under the buttons: progress, an error, or that the download is out of date. */
   protected readonly note = computed(() => {
     const state = this.state();
     switch (state.status) {
-      case 'running':
+      case 'running': {
+        if (state.current != null && state.total != null && state.total > 1) {
+          if (state.stage === 'changing-speed') {
+            return `Changing the speed (${state.current} / ${state.total})…`;
+          }
+          if (state.stage === 'encoding-audio') {
+            return `Encoding WAV (${state.current} / ${state.total})…`;
+          }
+        }
         return STAGE_TEXT[state.stage];
+      }
       case 'error':
         return `Export failed: ${state.message}`;
       case 'done':

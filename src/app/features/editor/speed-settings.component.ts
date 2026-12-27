@@ -62,28 +62,23 @@ export interface SpeedStat {
       </div>
     </div>
 
-    <!-- Stats packed together on the left, with the reset button right after them. -->
-    <div class="footer">
-      <dl class="stats">
-        @for (stat of stats(); track stat.label) {
-          <div [class.changed]="stat.from !== stat.to" [attr.data-stat]="stat.label">
-            <dt>{{ stat.label }}</dt>
-            <dd>
-              @if (stat.from === stat.to) {
-                {{ stat.to }}
-              } @else {
-                {{ stat.from }}<span class="arrow" aria-label="to">&gt;</span><strong>{{ stat.to }}</strong>
-                @if (stat.capped) {
-                  <span class="cap">max</span>
-                }
+    <dl class="stats">
+      @for (stat of stats(); track stat.label) {
+        <div [class.changed]="stat.from !== stat.to" [attr.data-stat]="stat.label">
+          <dt>{{ stat.label }}</dt>
+          <dd>
+            @if (stat.from === stat.to) {
+              {{ stat.to }}
+            } @else {
+              {{ stat.from }}<span class="arrow" aria-label="to">&gt;</span><strong>{{ stat.to }}</strong>
+              @if (stat.capped) {
+                <span class="cap">max</span>
               }
-            </dd>
-          </div>
-        }
-      </dl>
-
-      <button type="button" [disabled]="rate() === defaultRate" (click)="rate.set(defaultRate)">Reset to 1x</button>
-    </div>
+            }
+          </dd>
+        </div>
+      }
+    </dl>
   `,
   styles: `
     :host { display: flex; flex-direction: column; gap: 1rem; }
@@ -107,7 +102,6 @@ export interface SpeedStat {
     .number-field { display: flex; align-items: center; gap: 0.375rem; font-weight: 700; }
     .number { width: 100%; min-width: 0; font-variant-numeric: tabular-nums lining-nums; }
     .faster .number, .slower .number, .faster .name, .slower .name { color: var(--gold); }
-    .footer { display: flex; flex-wrap: wrap; align-items: center; gap: 1rem 2.5rem; }
     .stats { display: flex; flex-wrap: wrap; gap: 0.75rem 1rem; margin: 0; }
     /*
      * Each stat is as wide as its longest usual "old > new" value (e.g. "12.0 s > 120.0 s"), so the
@@ -145,7 +139,6 @@ export class SpeedSettingsComponent {
 
   protected readonly min = RATE_MIN;
   protected readonly max = RATE_MAX;
-  protected readonly defaultRate = DEFAULT_RATE;
   protected readonly minLabel = formatRate(RATE_MIN);
   protected readonly maxLabel = formatRate(RATE_MAX);
 

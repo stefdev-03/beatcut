@@ -1,17 +1,32 @@
 import { PcmAudio, practiceAudioWindow, slicePcm } from '../core/audio/slice-pcm';
 import { CutResult } from '../core/cut/cut-beatmap';
 import { OszFiles } from '../core/osz/read-osz';
-import { buildPracticeOsz, createExportJob, ExportJob, ExportStage } from '../core/osz/write-osz';
+import {
+  assignAudioFileNames,
+  audioClipKey,
+  buildPracticeOsz,
+  createExportJob,
+  ExportJob,
+  ExportProgress,
+  ExportStage,
+  JobAudioClip,
+} from '../core/osz/write-osz';
 
-export type { ExportStage } from '../core/osz/write-osz';
+export type { ExportProgress, ExportStage } from '../core/osz/write-osz';
 
 /** Each export gets its own worker, so messages need no request ID. */
 export type ExportWorkerResponse =
-  | { type: 'progress'; stage: ExportStage }
+  | { type: 'progress'; stage: ExportStage; current?: number; total?: number }
   | { type: 'done'; bytes: Uint8Array }
   | { type: 'error'; message: string };
 
 export type ExportProgressStage = 'slicing-audio' | ExportStage;
+
+export interface ExportClientProgress {
+  stage: ExportProgressStage;
+  current?: number;
+  total?: number;
+}
 
 export interface ExportedOsz {
   fileName: string;
@@ -28,13 +43,13 @@ export class ExportError extends Error {
 export const OSZ_MIME_TYPE = 'application/x-osu-beatmap-archive';
 
 /**
- * Runs an export job in a Web Worker: encodes the WAV and zips the .osz.
+ * Runs an export job in a Web Worker: encodes the WAVs and zips the .osz.
  * The job's audio buffers are transferred (they are unusable here afterwards).
  * Falls back to the main thread where Web Workers are not available (e.g. unit tests).
  */
 export function runExportJob(
   job: ExportJob,
-  onProgress: (stage: ExportStage) => void = () => undefined,
+  onProgress: (progress: ExportProgress) => void = () => undefined,
 ): Promise<ExportedOsz> {
   if (typeof Worker === 'undefined') {
     return runInline(job, onProgress);
@@ -48,7 +63,11 @@ export function runExportJob(
       const message = event.data;
       switch (message.type) {
         case 'progress':
-          onProgress(message.stage);
+          onProgress({
+            stage: message.stage,
+            ...(message.current !== undefined ? { current: message.current } : {}),
+            ...(message.total !== undefined ? { total: message.total } : {}),
+          });
           break;
         case 'done':
           finish();
@@ -67,14 +86,14 @@ export function runExportJob(
 
     worker.postMessage(
       job,
-      job.difficulties.flatMap((difficulty) => difficulty.audio.channels.map((channel) => channel.buffer)),
+      job.audioClips.flatMap((clip) => clip.audio.channels.map((channel) => channel.buffer)),
     );
   });
 }
 
 async function runInline(
   job: ExportJob,
-  onProgress: (stage: ExportStage) => void,
+  onProgress: (progress: ExportProgress) => void,
 ): Promise<ExportedOsz> {
   try {
     return toResult(job, buildPracticeOsz(job, onProgress));
@@ -108,27 +127,53 @@ export interface PracticeExportInput {
 }
 
 /**
- * Full export of a cut: slices the song on the main thread (a quick copy), then encodes the
- * WAV and zips the .osz in the worker.
+ * Full export of a cut: deduplicates audio clips by (audioStartMs, audioEndMs, rate, offsetMs),
+ * slices each unique clip once on the main thread, then encodes WAVs and zips the .osz in the worker.
  */
 export async function exportPracticeMap(
   input: PracticeExportInput,
-  onProgress: (stage: ExportProgressStage) => void = () => undefined,
+  onProgress: (progress: ExportClientProgress) => void = () => undefined,
 ): Promise<ExportedOsz> {
-  onProgress('slicing-audio');
-  // The offset is heard in game, so at another rate it covers rate times as much of the song.
-  const audio = input.cuts.map((cut) =>
-    slicePcm(
+  onProgress({ stage: 'slicing-audio' });
+  const offsetMs = input.offsetMs ?? 0;
+  const { fileNames } = assignAudioFileNames(input.cuts, offsetMs);
+
+  const resolvedCuts = input.cuts.map((cut, i) => {
+    const fileName = fileNames[i];
+    if (cut.beatmap.general.audioFilename === fileName) {
+      return cut;
+    }
+    const cloned = cut.beatmap.clone();
+    cloned.general.audioFilename = fileName;
+    return { ...cut, beatmap: cloned };
+  });
+
+  const seenClips = new Set<string>();
+  const audioClips: JobAudioClip[] = [];
+  resolvedCuts.forEach((cut, i) => {
+    const key = audioClipKey(cut.audioStartMs, cut.audioEndMs, cut.rate, offsetMs);
+    if (seenClips.has(key)) {
+      return;
+    }
+    seenClips.add(key);
+    // The offset is heard in game, so at another rate it covers rate times as much of the song.
+    const audio = slicePcm(
       input.song,
-      practiceAudioWindow(cut.audioStartMs, cut.audioEndMs, (input.offsetMs ?? 0) * cut.rate),
-    ),
-  );
+      practiceAudioWindow(cut.audioStartMs, cut.audioEndMs, offsetMs * cut.rate),
+    );
+    audioClips.push({
+      fileName: fileNames[i],
+      audio,
+      rate: cut.rate,
+    });
+  });
+
   const job = createExportJob({
     files: input.files,
-    cuts: input.cuts,
+    cuts: resolvedCuts,
     backgroundFile: input.backgroundFile,
     songFiles: input.songFiles,
-    audio,
+    audioClips,
   });
   return runExportJob(job, onProgress);
 }

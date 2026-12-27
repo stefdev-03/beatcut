@@ -66,4 +66,26 @@ describe('SectionTimelineComponent keyboard', () => {
     d.press('ArrowRight');
     expect(d.section()).toEqual({ startMs: 10_000, endMs: 20_000 });
   });
+
+  it('moves the active section directly when clicking anywhere on the canvas', () => {
+    const t = setup({ startMs: 10_000, endMs: 20_000 });
+    t.canvas.getBoundingClientRect = () =>
+      ({ left: 0, top: 0, width: 600, height: 150, right: 600, bottom: 150, x: 0, y: 0, toJSON: () => ({}) }) as DOMRect;
+    // Trigger measure via ResizeObserver fallback or direct pointer click after setting size.
+    (t.fixture.componentInstance as unknown as { measure(): void }).measure();
+    t.fixture.detectChanges();
+
+    const down = new MouseEvent('pointerdown', { clientX: 300, button: 0, cancelable: true });
+    Object.defineProperty(down, 'pointerId', { value: 1 });
+    Object.defineProperty(down, 'pointerType', { value: 'mouse' });
+    const up = new MouseEvent('pointerup', { clientX: 300, button: 0, cancelable: true });
+    Object.defineProperty(up, 'pointerId', { value: 1 });
+    Object.defineProperty(up, 'pointerType', { value: 'mouse' });
+    t.canvas.dispatchEvent(down);
+    t.canvas.dispatchEvent(up);
+    t.fixture.detectChanges();
+
+    // 300px / 600px * 60_000ms = 30_000ms, keeping 10_000ms length.
+    expect(t.section()).toEqual({ startMs: 30_000, endMs: 40_000 });
+  });
 });

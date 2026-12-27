@@ -79,7 +79,7 @@ describe('EditorStore', () => {
     expect(store.previewMap()).toBeNull();
   });
 
-  it('adds up to 5 sections after the edited one and removes them again', async () => {
+  it('adds 12+ sections without a cap and removes them cleanly', async () => {
     const { store, map } = await setup();
     await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
     store.setSection({ startMs: 1000, endMs: 3000 });
@@ -97,25 +97,71 @@ describe('EditorStore', () => {
     // Never on top of another section while there is room elsewhere.
     store.addSection();
     expect(store.section()).toEqual({ startMs: 7000, endMs: 9000 });
-    store.addSection();
-    expect(store.sections()).toHaveLength(5);
-    expect(store.canAddSection()).toBe(false);
-    store.addSection();
-    expect(store.sections()).toHaveLength(5);
+
+    for (let i = store.sections().length; i < 12; i++) {
+      store.addSection();
+    }
+    expect(store.sections()).toHaveLength(12);
+    expect(store.canAddSection()).toBe(true);
+    expect(store.activeIndex()).toBe(11);
 
     store.selectSection(1);
     store.removeSection();
-    expect(store.sections()).toHaveLength(4);
+    expect(store.sections()).toHaveLength(11);
     expect(store.section()).toEqual({ startMs: 9000, endMs: 11000 });
-    store.selectSection(3);
+    store.selectSection(10);
     store.removeSection();
-    expect(store.activeIndex()).toBe(2);
-    store.removeSection();
-    store.removeSection();
+    expect(store.activeIndex()).toBe(9);
+    while (store.sections().length > 1) {
+      store.removeSection();
+    }
     expect(store.sections()).toEqual([{ startMs: 1000, endMs: 3000 }]);
     expect(store.canRemoveSection()).toBe(false);
     store.removeSection();
     expect(store.sections()).toHaveLength(1);
+  });
+
+  it('duplicates the active section right after it, copying range, settings and rate', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    store.setSection({ startMs: 1000, endMs: 3000 });
+    store.setSettings({ ...store.settings(), approachRate: 10 });
+    store.setRate(1.25);
+    store.addSection();
+    store.setSection({ startMs: 4000, endMs: 6000 });
+
+    // Duplicate section 0 (index 0): copy inserts at index 1 and becomes active.
+    store.selectSection(0);
+    store.duplicateSection();
+    expect(store.activeIndex()).toBe(1);
+    expect(store.sections()).toEqual([
+      { startMs: 1000, endMs: 3000 },
+      { startMs: 1000, endMs: 3000 },
+      { startMs: 4000, endMs: 6000 },
+    ]);
+    expect(store.settings().approachRate).toBe(10);
+    expect(store.rate()).toBe(1.25);
+    // Modifying the duplicate does not mutate the original.
+    store.setRate(1.5);
+    expect(store.sectionRates()).toEqual([1.25, 1.5, 1.25]);
+  });
+
+  it('deduplicates unique audio clip count when sections share window and rate', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    store.setSection({ startMs: 1000, endMs: 5000 });
+    store.duplicateSection();
+    store.setSettings({ ...store.settings(), approachRate: 10 });
+    store.duplicateSection();
+    store.setSettings({ ...store.settings(), circleSize: 6 });
+    expect(store.sections()).toHaveLength(3);
+    expect(store.uniqueAudioClipCount()).toBe(1);
+
+    // Changing speed on one creates a second unique audio clip.
+    store.setRate(1.2);
+    expect(store.uniqueAudioClipCount()).toBe(2);
+    expect(store.estimatedExportBytes()).toBeGreaterThan(0);
+    expect(store.largeExportWarning()).toBe(false);
   });
 
   it('plans every section', async () => {
@@ -235,6 +281,57 @@ describe('EditorStore', () => {
     expect(store.sectionRates()).toEqual([1.25, 1.25, 0.75]);
     // Settings stay per section while only the speed is locked.
     expect(store.settingsLocked()).toBe(false);
+  });
+
+  it('applies locked settings and speed across 8 sections and new ones', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    for (let i = 1; i < 8; i++) {
+      store.addSection();
+    }
+    expect(store.sections()).toHaveLength(8);
+    store.setSettingsLocked(true);
+    store.setRateLocked(true);
+    store.setSettings({ ...store.settings(), approachRate: 10 });
+    store.setRate(1.1);
+    store.addSection();
+    expect(store.sections()).toHaveLength(9);
+    expect(store.sectionSettings().every((s) => s.approachRate === 10)).toBe(true);
+    expect(store.sectionRates().every((r) => r === 1.1)).toBe(true);
+  });
+
+  it('shares timestamps across sections while sectionLocked is true', async () => {
+    const { store, map } = await setup();
+    await store.load(map.difficulties.find((d) => d.fileName === 'easy.osu')!.difficultyId);
+    store.setSection({ startMs: 1000, endMs: 4000 });
+    store.addSection();
+    store.setSection({ startMs: 5000, endMs: 9000 });
+    store.selectSection(0);
+
+    // Locking copies the active section's timestamps to every section.
+    store.setSectionLocked(true);
+    expect(store.sections()).toEqual([
+      { startMs: 1000, endMs: 4000 },
+      { startMs: 1000, endMs: 4000 },
+    ]);
+
+    // Updating the active section updates all of them; adding a section copies the locked range.
+    store.setSection({ startMs: 2000, endMs: 6000 });
+    store.addSection();
+    expect(store.sections()).toEqual([
+      { startMs: 2000, endMs: 6000 },
+      { startMs: 2000, endMs: 6000 },
+      { startMs: 2000, endMs: 6000 },
+    ]);
+
+    // Unlocking lets each section diverge again.
+    store.setSectionLocked(false);
+    store.setSection({ startMs: 3000, endMs: 7000 });
+    expect(store.sections()).toEqual([
+      { startMs: 2000, endMs: 6000 },
+      { startMs: 2000, endMs: 6000 },
+      { startMs: 3000, endMs: 7000 },
+    ]);
   });
 
   it('labels changed settings and keeps same-range sections with other settings', () => {

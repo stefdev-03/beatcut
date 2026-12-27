@@ -414,3 +414,39 @@
   the FAQ page for questions.
 - Added unit tests for the FAQ accordion, `/faq` route and mobile burger menu
   toggle (244 tests).
+- Removed the 5-difficulty cap (`MAX_SECTIONS`) so users can create and export
+  unlimited practice difficulties in a single `.osz`, replacing the hard limit
+  with a non-blocking warning in the Export panel when the estimated export
+  exceeds 100 MB.
+- Added `duplicateSection()` (inserts a copy of the active difficulty's range,
+  settings and speed right after it), memoized per-section plans with a
+  `WeakMap` to keep timeline dragging smooth at high difficulty counts, and
+  added a timestamp lock button in the Section panel header (separated by a `|`
+  divider, toggling between unlocked and locked padlock icons) so all
+  difficulties can share the same timestamps.
+- Updated the export pipeline (`write-osz.ts`, `export.client.ts`,
+  `export.worker.ts`) to deduplicate audio clips by
+  `(audioStartMs, audioEndMs, rate, offsetMs)`, stream entries into the archive
+  with `fflate`'s `Zip` + `ZipPassThrough` for `.wav` files (encoding one clip
+  at a time and releasing PCM buffers immediately), report per-clip progress
+  (`Encoding WAV (3 / 12)…`), disambiguate colliding `.osu` versions/filenames,
+  and use a compact `(Practice - N difficulties).osz` filename for 3+
+  difficulties or long titles.
+- Switched `SectionTimelineComponent` to individual active-section editing
+  (no overlapping inactive bands or click interception) and replaced the row of
+  numbered section buttons with a compact `SectionSwitcherComponent`
+  (`<`, `5 / 8` dropdown listing `1: mm:ss–mm:ss` with rate/stat badges, `>`,
+  `+`, duplicate, `-`) plus a synced `< 5 / 8 >` stepper in the Preview panel
+  header and `All N` labels on locked Difficulty settings / Speed buttons.
+- Repositioned `Reset to original` (Difficulty settings) and `Reset to 1x`
+  (Speed) into compact pill buttons in their panel headers next to the lock
+  buttons.
+- Fixed several UI bugs found during local testing: removed the horizontal
+  scrollbar and extra empty gray space inside the section switcher dropdown,
+  kept the multi-difficulty export button label concise
+  (`Export practice maps`), and switched the Export panel summary to fixed
+  desktop CSS grid tracks so changing stats or speed no longer shifts the
+  Export button or wraps `Download .osz` onto a second row.
+- Added unit tests with AI assistance for safe `.osz` naming, `.osu` collision
+  disambiguation, audio deduplication, 12+ sections, duplicating, timestamp
+  locking, and the section switcher (259 tests).
