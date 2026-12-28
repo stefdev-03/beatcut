@@ -12,8 +12,6 @@ Everything runs on your device. There is no server, no account and no upload. Im
 
 If you have any questions about how beat!cut works, check the **FAQ** page in the app for answers.
 
-## Guide for how everything works:
-
 ### 1. Import a map
 
 Drop one or more `.osz` files on the page or choose them with the file button. Every osu!standard difficulty in the set is read and the set is added to your library.
